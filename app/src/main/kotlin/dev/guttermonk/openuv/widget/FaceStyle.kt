@@ -80,6 +80,8 @@ internal data class FaceStyle(
             requested = appearance.textScaleFor(face),
             fontScale = fontScale,
             availableDp = availableDp,
+            // Counted here too, so the figure the settings screen quotes is the one the
+            // widget will draw at rather than the one it would draw at with no margin.
             verticalPaddingDp = appearance.verticalPadding,
         )
 

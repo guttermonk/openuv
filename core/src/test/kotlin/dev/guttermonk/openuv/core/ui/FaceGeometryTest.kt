@@ -69,29 +69,72 @@ class FaceGeometryTest {
     }
 
     @Test
-    fun `the text gives way before the margin does`() {
-        // Order matters: a margin is set for a reason — matching the icons beside it — so
-        // it is honoured as far as the text can be shrunk, and only yields after that.
+    fun `every margin the slider offers is honoured in full`() {
+        // The regression this replaces: stopping the text at MIN_TEXT_SCALE capped the 1x1
+        // at about 15dp a side and the 2x1 at 11, so a background could no longer be taken
+        // down to the height of the app icons beside it. The margin is the user saying how
+        // big the background should be; the text is what gives way.
+        // 20dp a side is roughly what it takes to bring a widget down to the height of the
+        // app icons next to it, which is what this is for and what stopped working.
+        val needed = 2 * ICON_MATCHING_INSET
+
+        WidgetFace.entries.forEach { face ->
+            val resolved = FaceGeometry.layout(
+                face = face,
+                rows = face.defaults,
+                requested = 1f,
+                verticalPaddingDp = needed,
+            )
+
+            assertEquals(
+                needed,
+                resolved.verticalPadding,
+                absoluteTolerance = TOLERANCE,
+                "$face would not take a ${ICON_MATCHING_INSET}dp margin",
+            )
+            assertTrue(
+                FaceGeometry.maxVerticalPadding(face, face.defaults, 1f) >= needed,
+                "$face reports a limit below what it in fact accepts",
+            )
+        }
+    }
+
+    @Test
+    fun `a margin shrinks the text past the floor automatic fitting stops at`() {
+        // The two floors are different on purpose. Rows competing for a cell stop at
+        // MIN_TEXT_SCALE, because capping the rows was the better answer there. A margin
+        // is not automatic, so it may go further.
         val face = WidgetFace.MINI
-        val rows = face.defaults
 
-        // 20 of the budget's 90, against content needing 75 at full size: past the 15 of
-        // slack there is, so the type shrinks, but nowhere near the floor.
-        val modest = FaceGeometry.layout(face, rows, 1f, verticalPaddingDp = 20f)
-        assertEquals(20f, modest.verticalPadding, "a margin this size costs only type")
-        assertTrue(modest.scale < 1f, "and it did cost type, drew ${modest.scale}")
-        assertTrue(modest.scale > WidgetAppearance.MIN_TEXT_SCALE, "but not all of it")
+        val resolved = FaceGeometry.layout(face, face.defaults, 1f, verticalPaddingDp = 40f)
 
-        val excessive = FaceGeometry.layout(face, rows, 1f, verticalPaddingDp = 40f)
-        assertEquals(
-            WidgetAppearance.MIN_TEXT_SCALE,
-            excessive.scale,
-            "type should bottom out first",
+        assertTrue(
+            resolved.scale < WidgetAppearance.MIN_TEXT_SCALE,
+            "should have gone below the automatic floor, drew ${resolved.scale}",
         )
         assertTrue(
-            excessive.verticalPadding < 40f,
-            "then the margin yields, kept ${excessive.verticalPadding}",
+            resolved.scale >= WidgetAppearance.MIN_INSET_TEXT_SCALE,
+            "but never below the absolute one",
         )
+        assertEquals(40f, resolved.verticalPadding, absoluteTolerance = TOLERANCE)
+    }
+
+    @Test
+    fun `a margin past even the absolute floor yields rather than clipping`() {
+        // Not reachable from the slider, but the arithmetic has to land somewhere, and
+        // clipping is the one outcome that is never acceptable.
+        val face = WidgetFace.COMPACT
+        val absurd = FaceGeometry.budgetDp.getValue(face)
+
+        val resolved = FaceGeometry.layout(face, face.defaults, 1f, verticalPaddingDp = absurd)
+
+        assertEquals(
+            WidgetAppearance.MIN_INSET_TEXT_SCALE,
+            resolved.scale,
+            absoluteTolerance = TOLERANCE,
+            "text should have bottomed out",
+        )
+        assertTrue(resolved.verticalPadding < absurd, "then the margin gives back the rest")
     }
 
     @Test
@@ -313,5 +356,12 @@ class FaceGeometryTest {
 
         /** Floating-point slack only; not a fudge factor for the estimates. */
         const val TOLERANCE = 0.001f
+
+        /**
+         * About what it takes to bring a widget down to the height of the app icons it
+         * sits beside, per side. Measured off a home screen rather than derived — launcher
+         * cells reserve room for a label that a widget cell does not.
+         */
+        const val ICON_MATCHING_INSET = 20f
     }
 }

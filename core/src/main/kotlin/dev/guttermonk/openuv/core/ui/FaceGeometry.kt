@@ -130,15 +130,18 @@ object FaceGeometry {
     /**
      * What a face will actually draw at: a text scale, and the margin it can afford.
      *
-     * The two have to be settled together. Shrinking text stops at
-     * [WidgetAppearance.MIN_TEXT_SCALE], so a margin large enough to push the content past
-     * that point cannot be absorbed by the text alone — and the content being clipped is
-     * the one outcome that is never acceptable. The margin yields the remainder.
+     * The two have to be settled together, and the margin comes first. Someone setting one
+     * is saying how large the background should be — usually to match the app icons beside
+     * it — so the text shrinks to suit, all the way down to
+     * [WidgetAppearance.MIN_INSET_TEXT_SCALE].
      *
-     * The order matters and is deliberate: the text gives way first, because a margin is
-     * set for a reason — matching the icons beside it — and should be honoured as far as it
-     * can be. Only once the text has shrunk as far as it may does the margin give back what
-     * is left over.
+     * That floor is below the one automatic fitting uses, deliberately. Stopping at
+     * [WidgetAppearance.MIN_TEXT_SCALE] here meant the 1x1 would not take more than about
+     * 15dp a side and the 2x1 about 11, which is short of what matching an icon needs — the
+     * margin was being overruled by a limit that exists for a different purpose.
+     *
+     * Only when even that floor leaves the content too tall does the margin give back the
+     * remainder, because content being clipped is the one outcome that is never acceptable.
      */
     fun layout(
         face: WidgetFace,
@@ -158,6 +161,14 @@ object FaceGeometry {
             // for a face inset to nothing is the one answer that would certainly be wrong.
             available = (cell - verticalPaddingDp).coerceAtLeast(MIN_AVAILABLE_DP),
             neededAtUnitScale = atUnitScale,
+            // The lower floor applies only when a margin is what is doing the squeezing.
+            // Rows competing for a cell still stop at the ordinary one, which is what makes
+            // the row caps meaningful rather than a formality.
+            floor = if (verticalPaddingDp > 0f) {
+                WidgetAppearance.MIN_INSET_TEXT_SCALE
+            } else {
+                WidgetAppearance.MIN_TEXT_SCALE
+            },
         )
 
         return FaceLayout(

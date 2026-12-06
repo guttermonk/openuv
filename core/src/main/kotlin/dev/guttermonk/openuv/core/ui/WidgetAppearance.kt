@@ -482,6 +482,17 @@ data class WidgetAppearance(
         const val MAX_TEXT_SCALE: Float = 1.4f
 
         /**
+         * How far the text may shrink when a margin is what is asking.
+         *
+         * Below [MIN_TEXT_SCALE] on purpose. That floor is there to stop the *automatic*
+         * fitting — rows against a cell — from arriving at something unreadable, since the
+         * better answer there was to cap the rows. A margin is not automatic: someone set
+         * it to make the background a particular size, usually to match the app icons
+         * beside it, and refusing to go below 80% simply meant they could not.
+         */
+        const val MIN_INSET_TEXT_SCALE: Float = 0.5f
+
+        /**
          * The largest scale at or below [requested] whose content still fits.
          *
          * [available] and [neededAtUnitScale] are in the same unit; the latter is what the
@@ -498,10 +509,11 @@ data class WidgetAppearance(
             requested: Float,
             available: Float,
             neededAtUnitScale: Float,
+            floor: Float = MIN_TEXT_SCALE,
         ): Float {
             if (available <= 0f || neededAtUnitScale <= 0f) return requested
             return minOf(requested, available / neededAtUnitScale)
-                .coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+                .coerceIn(floor, MAX_TEXT_SCALE)
         }
     }
 }
