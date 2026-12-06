@@ -6,6 +6,7 @@ import dev.guttermonk.openuv.core.Staleness
 import dev.guttermonk.openuv.core.UvBand
 import dev.guttermonk.openuv.core.UvForecast
 import dev.guttermonk.openuv.core.UvPoint
+import dev.guttermonk.openuv.core.UvProtection
 import dev.guttermonk.openuv.core.UvState
 import dev.guttermonk.openuv.core.source.Attempt
 import dev.guttermonk.openuv.core.source.Outcome
@@ -163,6 +164,47 @@ class WidgetPresenterTest {
         assertNull(model.uvNow, "the series does not reach the present")
         assertNull(model.window, "nor does it cover the current day")
         assertEquals(UvBand.LOW, model.band)
+    }
+
+    @Test
+    fun `advice follows the day's peak, not the reading at this instant`() {
+        // 07:00 reads 0.6 — "no protection needed" would be true and useless when the same
+        // day peaks at 9.35 four hours later. The window is a plan, so it drives the advice.
+        clock.set(dayStart.plus(Duration.ofHours(7)))
+
+        val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
+
+        assertEquals(1, model.uvNow, "0.60 rounds to 1")
+        assertEquals(UvBand.LOW, model.band)
+        assertEquals(UvProtection.EXTRA, model.protection)
+    }
+
+    @Test
+    fun `advice falls back to the live reading when there is no window`() {
+        val winter = List(24) { if (it in 9..15) 2.0 else 0.0 }
+        clock.set(dayStart.plus(Duration.ofHours(12)))
+
+        val model = assertIs<WidgetModel.Ready>(presenter().present(loaded(curve = winter)))
+
+        assertNull(model.window)
+        assertEquals(UvProtection.NONE, model.protection)
+    }
+
+    @Test
+    fun `a moderate day asks for protection without escalating`() {
+        // Peak 3.9: the case from the screenshot that prompted this.
+        val moderate = List(24) { hour ->
+            when (hour) {
+                in 10..13 -> 3.9
+                in 9..14 -> 3.1
+                else -> 0.0
+            }
+        }
+        clock.set(dayStart.plus(Duration.ofHours(11)))
+
+        val model = assertIs<WidgetModel.Ready>(presenter().present(loaded(curve = moderate)))
+
+        assertEquals(UvProtection.REQUIRED, model.protection)
     }
 
     @Test

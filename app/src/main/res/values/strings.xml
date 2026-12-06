@@ -16,6 +16,15 @@
     <string name="needs_location_short">Set up</string>
     <string name="needs_location_detail">Open the app to choose one</string>
     <string name="no_window">No danger window</string>
+
+    <!--
+      WHO Global Solar UV Index guidance, condensed to fit a widget. Three tiers, because
+      that is how the guidance is written: Moderate and High share advice, as do Very high
+      and Extreme.
+    -->
+    <string name="protection_none">No protection needed</string>
+    <string name="protection_required">Shade at midday · shirt · hat · SPF 30+</string>
+    <string name="protection_extra">Avoid midday sun · cover up · SPF 30+</string>
     <string name="tomorrow">tomorrow</string>
 
     <string name="config_title">OpenUV</string>

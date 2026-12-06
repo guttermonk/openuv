@@ -5,6 +5,7 @@ import dev.guttermonk.openuv.core.DangerWindows
 import dev.guttermonk.openuv.core.SourceId
 import dev.guttermonk.openuv.core.Staleness
 import dev.guttermonk.openuv.core.UvBand
+import dev.guttermonk.openuv.core.UvProtection
 import dev.guttermonk.openuv.core.UvState
 import dev.guttermonk.openuv.core.source.Outcome
 import java.time.Clock
@@ -37,6 +38,15 @@ sealed interface WidgetModel {
         val band: UvBand,
         val window: WindowView?,
         val day: WindowDay,
+        /**
+         * What to actually do about it.
+         *
+         * Keyed to the window's *peak* rather than the current reading, because the window
+         * is a plan for the day: at 9am with UV 0 and an afternoon peak of 9, "no
+         * protection required" would be true and useless. Falls back to the live reading
+         * only when there is no window to plan around.
+         */
+        val protection: UvProtection,
         val sourceLabel: String,
         val ageLabel: String,
         val staleness: Staleness,
@@ -105,6 +115,7 @@ class WidgetPresenter(
             // so the face is never coloured as Low on an Extreme day.
             band = UvBand.of(exact ?: dated?.value?.peak ?: 0.0),
             window = dated?.value?.let(::view),
+            protection = UvProtection.of(dated?.value?.peak ?: exact ?: 0.0),
             day = dated?.let { dayOf(it.date, now, state.forecast.zone) } ?: WindowDay.TODAY,
             sourceLabel = state.source.label,
             ageLabel = ageLabel(state.age),

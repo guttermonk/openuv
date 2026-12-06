@@ -45,6 +45,35 @@ enum class UvBand(val label: String, val short: String) {
 }
 
 /**
+ * The protection the WHO advises for a given exposure.
+ *
+ * Three tiers across five bands, which is how the Global Solar UV Index guide actually
+ * reads: Moderate and High carry the same advice, as do Very high and Extreme. Writing a
+ * distinct recommendation per band would imply a precision the guidance does not claim.
+ */
+enum class UvProtection {
+    /** UV below 3. No protection required. */
+    NONE,
+
+    /** UV 3 to 7. Shade near midday, covering clothing, hat, SPF 30+. */
+    REQUIRED,
+
+    /** UV 8 and above. Avoid midday sun outright; the rest becomes essential, not advised. */
+    EXTRA,
+    ;
+
+    companion object {
+        fun of(band: UvBand): UvProtection = when (band) {
+            UvBand.LOW -> NONE
+            UvBand.MODERATE, UvBand.HIGH -> REQUIRED
+            UvBand.VERY_HIGH, UvBand.EXTREME -> EXTRA
+        }
+
+        fun of(uv: Double): UvProtection = of(UvBand.of(uv))
+    }
+}
+
+/**
  * A normalised forecast. Every source is mapped onto this shape so nothing downstream —
  * the window math, the widget, the cache — knows which upstream answered.
  *

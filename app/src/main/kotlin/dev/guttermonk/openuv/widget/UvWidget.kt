@@ -35,6 +35,7 @@ import dev.guttermonk.openuv.UvGraph
 import dev.guttermonk.openuv.WidgetSnapshot
 import dev.guttermonk.openuv.config.ConfigActivity
 import dev.guttermonk.openuv.core.Staleness
+import dev.guttermonk.openuv.core.UvProtection
 import dev.guttermonk.openuv.core.ui.WidgetModel
 import dev.guttermonk.openuv.core.ui.WindowDay
 import dev.guttermonk.openuv.work.RefreshScheduler
@@ -172,6 +173,19 @@ private fun FullFace(model: WidgetModel.Ready) {
             )
         }
 
+        Spacer(GlanceModifier.height(6.dp))
+
+        // Coloured by the band so the advice and the number agree at a glance, and dimmed
+        // along with everything else once the reading goes stale.
+        Text(
+            text = LocalContext.current.getString(protectionText(model.protection)),
+            style = TextStyle(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = UvColors.headline(model.band, model.staleness),
+            ),
+        )
+
         Spacer(GlanceModifier.defaultWeight())
 
         Text(
@@ -295,6 +309,13 @@ private fun BlankFace(model: WidgetModel.Blank) {
             style = TextStyle(fontSize = 11.sp, color = UvColors.secondaryText),
         )
     }
+}
+
+/** WHO's three protection tiers, as laid out in the Global Solar UV Index guide. */
+internal fun protectionText(protection: UvProtection): Int = when (protection) {
+    UvProtection.NONE -> R.string.protection_none
+    UvProtection.REQUIRED -> R.string.protection_required
+    UvProtection.EXTRA -> R.string.protection_extra
 }
 
 internal fun footerColor(model: WidgetModel.Ready) = when (model.staleness) {
