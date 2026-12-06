@@ -72,10 +72,11 @@ class UvMiniWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun MiniFace(snapshot: WidgetSnapshot) {
+    val style = FaceStyle.of(snapshot.appearance)
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(UvColors.surface)
+            .background(style.surface)
             .appWidgetBackground()
             .clickable(
                 if (snapshot is WidgetSnapshot.NeedsLocation) {
@@ -93,14 +94,15 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
             contentAlignment = Alignment.Center,
         ) {
             when (snapshot) {
-                WidgetSnapshot.NeedsLocation -> MiniNotice(
+                is WidgetSnapshot.NeedsLocation -> MiniNotice(
                     // A dedicated short string: "Set a location" does not fit in one cell.
                     LocalContext.current.getString(R.string.needs_location_short),
+                    style,
                 )
 
                 is WidgetSnapshot.Ready -> when (val model = snapshot.model) {
-                    is WidgetModel.Blank -> MiniNotice(model.detail)
-                    is WidgetModel.Ready -> MiniReady(model)
+                    is WidgetModel.Blank -> MiniNotice(model.detail, style)
+                    is WidgetModel.Ready -> MiniReady(model, style)
                 }
             }
         }
@@ -111,21 +113,21 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
                 modifier = GlanceModifier.fillMaxSize(),
                 contentAlignment = Alignment.TopEnd,
             ) {
-                MiniMarkers(ready)
+                MiniMarkers(ready, style)
             }
         }
     }
 }
 
 @Composable
-private fun MiniReady(model: WidgetModel.Ready) {
+private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
     // Today only. There is no room for a day label here, and an unlabelled tomorrow is
     // indistinguishable from today — which is precisely the reading that gets someone burnt.
     val todayWindow = model.today
     val context = LocalContext.current
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Headline(model, size = 32)
+        Headline(model, size = 32, style = style)
 
         // Hour-rounded and rounded outward: at this size there is no room for 08:34, and
         // under-reporting the window would be the one error that actually burns someone.
@@ -138,15 +140,15 @@ private fun MiniReady(model: WidgetModel.Ready) {
                 else -> context.getString(R.string.no_forecast_short)
             },
             style = TextStyle(
-                fontSize = 11.sp,
+                fontSize = style.sp(11),
                 fontWeight = FontWeight.Medium,
                 // Dimmed once the window has closed. There is no room for "ended" at this
                 // size, so the hours have to carry that themselves — at full strength they
                 // read as a window still to come.
                 color = if (model.todayEndedAt != null) {
-                    UvColors.muted
+                    style.muted
                 } else {
-                    UvColors.primaryText
+                    style.primaryText
                 },
             ),
         )
@@ -154,7 +156,7 @@ private fun MiniReady(model: WidgetModel.Ready) {
         model.todayPeak?.let { peak ->
             Text(
                 text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
-                style = TextStyle(fontSize = 9.sp, color = UvColors.secondaryText),
+                style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
             )
         }
     }
@@ -169,7 +171,7 @@ private fun MiniReady(model: WidgetModel.Ready) {
  * an unexpected source impossible to miss.
  */
 @Composable
-private fun MiniMarkers(model: WidgetModel.Ready) {
+private fun MiniMarkers(model: WidgetModel.Ready, style: FaceStyle) {
     if (model.staleness == Staleness.FRESH && model.fallbackMarker == null) return
 
     Row {
@@ -177,29 +179,29 @@ private fun MiniMarkers(model: WidgetModel.Ready) {
             Text(
                 text = marker,
                 style = TextStyle(
-                    fontSize = 8.sp,
+                    fontSize = style.sp(8),
                     fontWeight = FontWeight.Bold,
-                    color = UvColors.secondaryText,
+                    color = style.secondaryText,
                 ),
             )
         }
         if (model.staleness != Staleness.FRESH) {
             Text(
                 text = "•",
-                style = TextStyle(fontSize = 12.sp, color = UvColors.warning),
+                style = TextStyle(fontSize = style.sp(12), color = style.warning),
             )
         }
     }
 }
 
 @Composable
-private fun MiniNotice(text: String) {
+private fun MiniNotice(text: String, style: FaceStyle) {
     Text(
         text = text,
         style = TextStyle(
-            fontSize = 9.sp,
+            fontSize = style.sp(9),
             fontWeight = FontWeight.Medium,
-            color = UvColors.secondaryText,
+            color = style.secondaryText,
         ),
     )
 }

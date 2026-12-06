@@ -11,6 +11,7 @@ import dev.guttermonk.openuv.core.SourceOrder
 import dev.guttermonk.openuv.core.source.GeoPlace
 import dev.guttermonk.openuv.core.source.GeocodeResult
 import dev.guttermonk.openuv.core.source.OpenMeteoGeocoder
+import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.data.FixedLocation
 import dev.guttermonk.openuv.data.UvSettings
 import java.util.Locale
@@ -35,6 +36,7 @@ class ConfigViewModel(private val graph: UvGraph) : ViewModel() {
         val permissionDenied: Boolean = false,
         val order: List<SourceId> = UvSettings.DEFAULT_ORDER,
         val threshold: Double = DangerWindows.DEFAULT_THRESHOLD,
+        val appearance: WidgetAppearance = WidgetAppearance(),
         val saving: Boolean = false,
         val saved: Boolean = false,
     ) {
@@ -67,6 +69,7 @@ class ConfigViewModel(private val graph: UvGraph) : ViewModel() {
                     selected = settings.fixedLocation,
                     order = settings.sourceOrder,
                     threshold = settings.threshold,
+                    appearance = settings.appearance,
                 )
             }
         }
@@ -147,6 +150,10 @@ class ConfigViewModel(private val graph: UvGraph) : ViewModel() {
         _state.update { it.copy(threshold = threshold) }
     }
 
+    fun onAppearanceChange(transform: (WidgetAppearance) -> WidgetAppearance) {
+        _state.update { it.copy(appearance = transform(it.appearance)) }
+    }
+
     fun save() {
         val current = _state.value
         if (!current.canSave) return
@@ -157,6 +164,7 @@ class ConfigViewModel(private val graph: UvGraph) : ViewModel() {
             graph.settings.setFollowDeviceLocation(current.followDeviceLocation)
             graph.settings.setSourceOrder(current.order)
             graph.settings.setThreshold(current.threshold)
+            graph.settings.setAppearance(current.appearance)
 
             // No need to clear the forecast cache: it records the coordinates it was fetched
             // for, so a changed location already reads as a miss and triggers a refetch.

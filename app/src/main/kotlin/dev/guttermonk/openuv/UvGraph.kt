@@ -16,6 +16,7 @@ import dev.guttermonk.openuv.core.source.SourceChain
 import dev.guttermonk.openuv.core.source.UvRequest
 import dev.guttermonk.openuv.core.source.UvSource
 import dev.guttermonk.openuv.core.ui.TimeFormat
+import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetModel
 import dev.guttermonk.openuv.core.ui.WidgetPresenter
 import dev.guttermonk.openuv.data.CoarseLocationProvider
@@ -28,14 +29,22 @@ import java.time.Duration
 import java.time.ZoneId
 
 sealed interface WidgetSnapshot {
+
+    /** Carried by every state: even the setup prompt has to honour the chosen colours. */
+    val appearance: WidgetAppearance
+
     /** No location configured and none readable — prompt rather than invent one. */
-    data object NeedsLocation : WidgetSnapshot
+    data class NeedsLocation(override val appearance: WidgetAppearance) : WidgetSnapshot
 
     /**
      * [nextRefresh] is computed here because this is the only place the forecast itself is
      * in scope; the widgets and the worker both only need the answer.
      */
-    data class Ready(val model: WidgetModel, val nextRefresh: Duration) : WidgetSnapshot
+    data class Ready(
+        val model: WidgetModel,
+        val nextRefresh: Duration,
+        override val appearance: WidgetAppearance,
+    ) : WidgetSnapshot
 }
 
 /**
@@ -65,7 +74,7 @@ class UvGraph private constructor(private val app: Context) {
 
     suspend fun snapshot(forceRefresh: Boolean = false): WidgetSnapshot {
         val config = settings.read()
-        val request = resolveRequest(config) ?: return WidgetSnapshot.NeedsLocation
+        val request = resolveRequest(config) ?: return WidgetSnapshot.NeedsLocation(config.appearance)
 
         val repository = UvRepository(
             chain = SourceChain(
@@ -92,7 +101,7 @@ class UvGraph private constructor(private val app: Context) {
             is UvState.Unavailable -> RefreshSchedule.RETRY
         }
 
-        return WidgetSnapshot.Ready(presenter.present(state), nextRefresh)
+        return WidgetSnapshot.Ready(presenter.present(state), nextRefresh, config.appearance)
     }
 
     private fun sourceFor(id: SourceId): UvSource = when (id) {

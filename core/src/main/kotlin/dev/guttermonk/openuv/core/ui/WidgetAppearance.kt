@@ -1,0 +1,76 @@
+package dev.guttermonk.openuv.core.ui
+
+/** What the widget's backdrop does. Mirrors the vocabulary Breezy Weather uses. */
+enum class WidgetBackground {
+    /** Fully transparent: the wallpaper shows through and [WidgetAppearance.opacity] is moot. */
+    NONE,
+
+    /** Light or dark according to the system theme, like the rest of the app. */
+    FOLLOW_APP,
+
+    LIGHT,
+    DARK,
+}
+
+/** Which way the text leans. `AUTOMATIC` is derived from the background. */
+enum class WidgetTextTone { AUTOMATIC, LIGHT, DARK }
+
+data class WidgetAppearance(
+    val background: WidgetBackground = WidgetBackground.FOLLOW_APP,
+    /** 0f transparent to 1f opaque. Applies to the background only. */
+    val opacity: Float = DEFAULT_OPACITY,
+    val textTone: WidgetTextTone = WidgetTextTone.AUTOMATIC,
+    /** Multiplier on every font size on the face. */
+    val textScale: Float = DEFAULT_TEXT_SCALE,
+) {
+    /**
+     * Opacity as the face should apply it: zero when the background is off, regardless of
+     * what the slider says. Leaving a stored value to be applied to a background that is
+     * not drawn is how a "transparent" widget ends up with a faint box behind it.
+     */
+    val effectiveOpacity: Float
+        get() = if (background == WidgetBackground.NONE) 0f else opacity.coerceIn(0f, 1f)
+
+    val effectiveTextScale: Float
+        get() = textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+
+    /**
+     * Which way the text should actually lean.
+     *
+     * `AUTOMATIC` means "contrast with the background", which is only answerable once the
+     * background is known — and over a transparent widget it is not knowable at all, since
+     * the wallpaper is behind it. That case follows the system theme, the same assumption
+     * the launcher itself makes.
+     */
+    val resolvedTextTone: ResolvedTone
+        get() = when (textTone) {
+            WidgetTextTone.LIGHT -> ResolvedTone.LIGHT
+            WidgetTextTone.DARK -> ResolvedTone.DARK
+            WidgetTextTone.AUTOMATIC -> when (background) {
+                WidgetBackground.LIGHT -> ResolvedTone.DARK
+                WidgetBackground.DARK -> ResolvedTone.LIGHT
+                WidgetBackground.FOLLOW_APP, WidgetBackground.NONE -> ResolvedTone.FOLLOW_SYSTEM
+            }
+        }
+
+    companion object {
+        const val DEFAULT_OPACITY: Float = 1f
+        const val DEFAULT_TEXT_SCALE: Float = 1f
+
+        /**
+         * Bounds on the scale. Below the floor the 1x1's 8sp footer stops being legible;
+         * above the ceiling the large face's longest line wraps on a four-cell widget.
+         */
+        const val MIN_TEXT_SCALE: Float = 0.8f
+        const val MAX_TEXT_SCALE: Float = 1.4f
+    }
+}
+
+/**
+ * A text colour the renderer can act on.
+ *
+ * [FOLLOW_SYSTEM] stays unresolved on purpose: the platform already switches a day/night
+ * colour at draw time, and re-deriving it here would mean reading the system theme at
+ * snapshot time and baking in an answer that can be stale by the time the widget is drawn.
+ */
+enum class ResolvedTone { LIGHT, DARK, FOLLOW_SYSTEM }

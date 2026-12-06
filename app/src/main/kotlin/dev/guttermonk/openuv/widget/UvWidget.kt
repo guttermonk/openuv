@@ -88,10 +88,11 @@ private fun Face(snapshot: WidgetSnapshot) =
  */
 @Composable
 internal fun UvFace(snapshot: WidgetSnapshot, compact: Boolean) {
+    val style = FaceStyle.of(snapshot.appearance)
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(UvColors.surface)
+            .background(style.surface)
             .appWidgetBackground()
             // On the setup face a tap must lead somewhere actionable; refreshing a widget
             // that has no location configured would do precisely nothing.
@@ -105,22 +106,22 @@ internal fun UvFace(snapshot: WidgetSnapshot, compact: Boolean) {
             .padding(if (compact) 8.dp else 12.dp),
     ) {
         when (snapshot) {
-            WidgetSnapshot.NeedsLocation -> SetupFace()
+            is WidgetSnapshot.NeedsLocation -> SetupFace(style)
             is WidgetSnapshot.Ready -> when (val model = snapshot.model) {
-                is WidgetModel.Blank -> BlankFace(model)
-                is WidgetModel.Ready -> if (compact) CompactFace(model) else FullFace(model)
+                is WidgetModel.Blank -> BlankFace(model, style)
+                is WidgetModel.Ready -> if (compact) CompactFace(model, style) else FullFace(model, style)
             }
         }
     }
 }
 
 @Composable
-private fun FullFace(model: WidgetModel.Ready) {
+private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
     val context = LocalContext.current
 
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Headline(model, size = 56)
+            Headline(model, size = 56, style = style)
             Spacer(GlanceModifier.width(10.dp))
             // The band alone. The day marker used to sit under it, where it read as
             // modifying "LOW" rather than the window — it now prefixes the times instead.
@@ -130,9 +131,9 @@ private fun FullFace(model: WidgetModel.Ready) {
                 // simply wrong. It is also the locale read lint rightly objects to.
                 text = model.band.label.uppercase(Locale.ROOT),
                 style = TextStyle(
-                    fontSize = 14.sp,
+                    fontSize = style.sp(14),
                     fontWeight = FontWeight.Medium,
-                    color = UvColors.secondaryText,
+                    color = style.secondaryText,
                 ),
             )
         }
@@ -145,14 +146,14 @@ private fun FullFace(model: WidgetModel.Ready) {
         Text(
             text = context.getString(protectionText(model.protection)),
             style = TextStyle(
-                fontSize = 12.sp,
+                fontSize = style.sp(12),
                 fontWeight = FontWeight.Medium,
                 // Dimmed once today's window has closed: still worth reading, no longer a
                 // call to act. The band colour would assert the opposite.
                 color = if (model.todayEndedAt != null) {
-                    UvColors.muted
+                    style.muted
                 } else {
-                    UvColors.headline(model.band, model.staleness)
+                    style.headline(model.band, model.staleness)
                 },
             ),
         )
@@ -183,9 +184,9 @@ private fun FullFace(model: WidgetModel.Ready) {
                 }
             },
             style = TextStyle(
-                fontSize = 14.sp,
+                fontSize = style.sp(14),
                 fontWeight = FontWeight.Medium,
-                color = UvColors.primaryText,
+                color = style.primaryText,
             ),
         )
 
@@ -206,14 +207,14 @@ private fun FullFace(model: WidgetModel.Ready) {
                     else -> append("${tomorrow.start} → ${tomorrow.end} · peak ${tomorrow.peak}")
                 }
             },
-            style = TextStyle(fontSize = 12.sp, color = UvColors.muted),
+            style = TextStyle(fontSize = style.sp(12), color = style.muted),
         )
 
         Spacer(GlanceModifier.height(4.dp))
 
         Text(
             text = model.footer,
-            style = TextStyle(fontSize = 10.sp, color = footerColor(model)),
+            style = TextStyle(fontSize = style.sp(10), color = footerColor(model, style)),
         )
     }
 }
@@ -226,20 +227,20 @@ private fun FullFace(model: WidgetModel.Ready) {
  * the most size, and the footer gets the least.
  */
 @Composable
-internal fun CompactFace(model: WidgetModel.Ready) {
+internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
     val context = LocalContext.current
 
     Row(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Headline(model, size = 34)
+        Headline(model, size = 34, style = style)
         Spacer(GlanceModifier.width(8.dp))
 
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
                 text = model.band.label.uppercase(Locale.ROOT),
-                style = TextStyle(fontSize = 9.sp, color = UvColors.secondaryText),
+                style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
             )
 
             // Today only. At this size a day label would cost a line, and an unlabelled
@@ -254,43 +255,43 @@ internal fun CompactFace(model: WidgetModel.Ready) {
                     else -> context.getString(R.string.no_forecast)
                 },
                 style = TextStyle(
-                    fontSize = 13.sp,
+                    fontSize = style.sp(13),
                     fontWeight = FontWeight.Medium,
                     // Dimmed once the window has closed, matching the 1x1: at full
                     // strength a time reads as something still ahead.
-                    color = if (endedAt != null) UvColors.muted else UvColors.primaryText,
+                    color = if (endedAt != null) style.muted else style.primaryText,
                 ),
             )
 
             model.todayPeak?.let { peak ->
                 Text(
                     text = "peak $peak" + (model.todayAverage?.let { " · avg $it" } ?: ""),
-                    style = TextStyle(fontSize = 9.sp, color = UvColors.secondaryText),
+                    style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
                 )
             }
 
             Text(
                 text = model.footer,
-                style = TextStyle(fontSize = 8.sp, color = footerColor(model)),
+                style = TextStyle(fontSize = style.sp(8), color = footerColor(model, style)),
             )
         }
     }
 }
 
 @Composable
-internal fun Headline(model: WidgetModel.Ready, size: Int) {
+internal fun Headline(model: WidgetModel.Ready, size: Int, style: FaceStyle) {
     Text(
         text = model.uvNow?.toString() ?: "—",
         style = TextStyle(
-            fontSize = size.sp,
+            fontSize = style.sp(size),
             fontWeight = FontWeight.Bold,
-            color = UvColors.headline(model.band, model.staleness),
+            color = style.headline(model.band, model.staleness),
         ),
     )
 }
 
 @Composable
-private fun SetupFace() {
+private fun SetupFace(style: FaceStyle) {
     Column(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
@@ -299,20 +300,20 @@ private fun SetupFace() {
         Text(
             text = LocalContext.current.getString(R.string.needs_location),
             style = TextStyle(
-                fontSize = 14.sp,
+                fontSize = style.sp(14),
                 fontWeight = FontWeight.Medium,
-                color = UvColors.primaryText,
+                color = style.primaryText,
             ),
         )
         Text(
             text = LocalContext.current.getString(R.string.needs_location_detail),
-            style = TextStyle(fontSize = 11.sp, color = UvColors.secondaryText),
+            style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
         )
     }
 }
 
 @Composable
-private fun BlankFace(model: WidgetModel.Blank) {
+private fun BlankFace(model: WidgetModel.Blank, style: FaceStyle) {
     Column(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
@@ -321,14 +322,14 @@ private fun BlankFace(model: WidgetModel.Blank) {
         Text(
             text = model.headline,
             style = TextStyle(
-                fontSize = 34.sp,
+                fontSize = style.sp(34),
                 fontWeight = FontWeight.Bold,
-                color = UvColors.muted,
+                color = style.muted,
             ),
         )
         Text(
             text = model.detail,
-            style = TextStyle(fontSize = 11.sp, color = UvColors.secondaryText),
+            style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
         )
     }
 }
@@ -340,7 +341,7 @@ internal fun protectionText(protection: UvProtection): Int = when (protection) {
     UvProtection.EXTRA -> R.string.protection_extra
 }
 
-internal fun footerColor(model: WidgetModel.Ready) = when (model.staleness) {
-    Staleness.FRESH -> UvColors.muted
-    else -> UvColors.warning
+internal fun footerColor(model: WidgetModel.Ready, style: FaceStyle) = when (model.staleness) {
+    Staleness.FRESH -> style.muted
+    else -> style.warning
 }

@@ -4,10 +4,14 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.guttermonk.openuv.core.DangerWindows
 import dev.guttermonk.openuv.core.SourceId
+import dev.guttermonk.openuv.core.ui.WidgetAppearance
+import dev.guttermonk.openuv.core.ui.WidgetBackground
+import dev.guttermonk.openuv.core.ui.WidgetTextTone
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 
@@ -22,6 +26,7 @@ data class FixedLocation(
 )
 
 data class UvSettings(
+    val appearance: WidgetAppearance,
     /** `null` until a location is chosen; the widget then prompts rather than guessing. */
     val fixedLocation: FixedLocation?,
     val followDeviceLocation: Boolean,
@@ -63,6 +68,18 @@ class SettingsStore(private val context: Context) {
         }
 
         return UvSettings(
+            appearance = WidgetAppearance(
+                // Stored as names rather than ordinals: reordering an enum must not
+                // silently repaint every installed widget.
+                background = prefs[BACKGROUND]
+                    ?.let { name -> WidgetBackground.entries.firstOrNull { it.name == name } }
+                    ?: WidgetBackground.FOLLOW_APP,
+                opacity = prefs[OPACITY] ?: WidgetAppearance.DEFAULT_OPACITY,
+                textTone = prefs[TEXT_TONE]
+                    ?.let { name -> WidgetTextTone.entries.firstOrNull { it.name == name } }
+                    ?: WidgetTextTone.AUTOMATIC,
+                textScale = prefs[TEXT_SCALE] ?: WidgetAppearance.DEFAULT_TEXT_SCALE,
+            ),
             fixedLocation = location,
             followDeviceLocation = prefs[FOLLOW_LOCATION] ?: false,
             sourceOrder = decodeOrder(prefs[SOURCE_ORDER]),
@@ -93,6 +110,15 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[THRESHOLD] = threshold }
     }
 
+    suspend fun setAppearance(appearance: WidgetAppearance) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[BACKGROUND] = appearance.background.name
+            prefs[OPACITY] = appearance.opacity
+            prefs[TEXT_TONE] = appearance.textTone.name
+            prefs[TEXT_SCALE] = appearance.textScale
+        }
+    }
+
     /**
      * Stored as slugs so renaming an enum constant cannot scramble a user's order, and any
      * unrecognised entry is dropped rather than failing the read — a retired source should
@@ -114,5 +140,9 @@ class SettingsStore(private val context: Context) {
         val FOLLOW_LOCATION = booleanPreferencesKey("follow_location")
         val SOURCE_ORDER = stringPreferencesKey("source_order")
         val THRESHOLD = doublePreferencesKey("threshold")
+        val BACKGROUND = stringPreferencesKey("background")
+        val OPACITY = floatPreferencesKey("opacity")
+        val TEXT_TONE = stringPreferencesKey("text_tone")
+        val TEXT_SCALE = floatPreferencesKey("text_scale")
     }
 }

@@ -21,11 +21,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -38,6 +43,9 @@ import androidx.compose.runtime.LaunchedEffect
 import dev.guttermonk.openuv.R
 import dev.guttermonk.openuv.core.SourceId
 import dev.guttermonk.openuv.core.source.GeoPlace
+import dev.guttermonk.openuv.core.ui.WidgetAppearance
+import dev.guttermonk.openuv.core.ui.WidgetBackground
+import dev.guttermonk.openuv.core.ui.WidgetTextTone
 import dev.guttermonk.openuv.widget.redrawAllWidgets
 import dev.guttermonk.openuv.work.RefreshScheduler
 import java.util.Locale
@@ -69,63 +77,187 @@ fun ConfigScreen(
         onFinished()
     }
 
+    // Survives rotation, so tuning appearance does not bounce you back to the location tab.
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-        ) {
+        Column(modifier = Modifier.fillMaxSize()) {
             Text(
                 text = stringResource(R.string.config_title),
                 style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
             )
 
-            Section(stringResource(R.string.config_location))
-            LocationSection(
-                state = state,
-                onFixedChosen = { viewModel.setFollowDeviceLocation(false) },
-                onFollowChosen = {
-                    // Ask only when it is not already granted; a granted permission
-                    // re-requested shows no dialog and silently does nothing.
-                    if (hasLocationPermission()) {
-                        viewModel.setFollowDeviceLocation(true)
-                    } else {
-                        permissionLauncher.launch(locationPermission)
-                    }
-                },
-                onQueryChange = viewModel::onQueryChange,
-                onPick = viewModel::onPick,
-            )
-
-            Section(stringResource(R.string.config_sources))
-            SourceOrderSection(
-                order = state.order,
-                onMoveUp = viewModel::moveUp,
-                onMoveDown = viewModel::moveDown,
-            )
-
-            Section(stringResource(R.string.config_threshold))
-            ThresholdSection(
-                threshold = state.threshold,
-                onThresholdChange = viewModel::onThresholdChange,
-            )
-
-            Spacer(Modifier.height(28.dp))
-
-            Button(
-                onClick = viewModel::save,
-                enabled = state.canSave,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.config_save))
+            TabRow(selectedTabIndex = tab) {
+                Tab(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    text = { Text(stringResource(R.string.config_tab_forecast)) },
+                )
+                Tab(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    text = { Text(stringResource(R.string.config_tab_appearance)) },
+                )
             }
 
-            if (!state.canSave && !state.loading && !state.saving) {
-                Hint(stringResource(R.string.config_save_blocked))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+            ) {
+                if (tab == 0) {
+                    Section(stringResource(R.string.config_location))
+                    LocationSection(
+                        state = state,
+                        onFixedChosen = { viewModel.setFollowDeviceLocation(false) },
+                        onFollowChosen = {
+                            // Ask only when it is not already granted; a granted permission
+                            // re-requested shows no dialog and silently does nothing.
+                            if (hasLocationPermission()) {
+                                viewModel.setFollowDeviceLocation(true)
+                            } else {
+                                permissionLauncher.launch(locationPermission)
+                            }
+                        },
+                        onQueryChange = viewModel::onQueryChange,
+                        onPick = viewModel::onPick,
+                    )
+
+                    Section(stringResource(R.string.config_sources))
+                    SourceOrderSection(
+                        order = state.order,
+                        onMoveUp = viewModel::moveUp,
+                        onMoveDown = viewModel::moveDown,
+                    )
+
+                    Section(stringResource(R.string.config_threshold))
+                    ThresholdSection(
+                        threshold = state.threshold,
+                        onThresholdChange = viewModel::onThresholdChange,
+                    )
+                } else {
+                    AppearanceTab(
+                        appearance = state.appearance,
+                        onChange = viewModel::onAppearanceChange,
+                    )
+                }
+
+                Spacer(Modifier.height(24.dp))
+            }
+
+            // Below the tabs rather than inside one: Save commits both, and the widget
+            // configuration contract needs a result regardless of which tab is showing.
+            Column(modifier = Modifier.padding(20.dp)) {
+                Button(
+                    onClick = viewModel::save,
+                    enabled = state.canSave,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.config_save))
+                }
+
+                if (!state.canSave && !state.loading && !state.saving) {
+                    Hint(stringResource(R.string.config_save_blocked))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun AppearanceTab(
+    appearance: WidgetAppearance,
+    onChange: ((WidgetAppearance) -> WidgetAppearance) -> Unit,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+
+    Section(stringResource(R.string.config_background))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BackgroundChoice(R.string.config_background_none, WidgetBackground.NONE, appearance, onChange)
+        BackgroundChoice(R.string.config_background_follow, WidgetBackground.FOLLOW_APP, appearance, onChange)
+        BackgroundChoice(R.string.config_background_light, WidgetBackground.LIGHT, appearance, onChange)
+        BackgroundChoice(R.string.config_background_dark, WidgetBackground.DARK, appearance, onChange)
+    }
+    if (appearance.background == WidgetBackground.NONE) {
+        Hint(stringResource(R.string.config_background_none_note))
+    }
+
+    Section(stringResource(R.string.config_opacity))
+    Slider(
+        value = appearance.opacity,
+        onValueChange = { value -> onChange { it.copy(opacity = value) } },
+        valueRange = 0f..1f,
+        steps = 19,
+        // Disabled rather than hidden, so it is visible that the setting exists and why
+        // it is not doing anything right now.
+        enabled = appearance.background != WidgetBackground.NONE,
+    )
+    Text(
+        text = stringResource(
+            R.string.config_opacity_value,
+            String.format(locale, "%.0f", appearance.effectiveOpacity * 100),
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+
+    Section(stringResource(R.string.config_text_colour))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ToneChoice(R.string.config_text_auto, WidgetTextTone.AUTOMATIC, appearance, onChange)
+        ToneChoice(R.string.config_text_light, WidgetTextTone.LIGHT, appearance, onChange)
+        ToneChoice(R.string.config_text_dark, WidgetTextTone.DARK, appearance, onChange)
+    }
+    if (appearance.textTone == WidgetTextTone.AUTOMATIC) {
+        Hint(stringResource(R.string.config_text_auto_note))
+    }
+    Hint(stringResource(R.string.config_band_note))
+
+    Section(stringResource(R.string.config_text_size))
+    Slider(
+        value = appearance.textScale,
+        onValueChange = { value ->
+            // Snapped to 5% steps; finer than that is not perceptible at widget sizes.
+            onChange { it.copy(textScale = (value * 20).roundToInt() / 20f) }
+        },
+        valueRange = WidgetAppearance.MIN_TEXT_SCALE..WidgetAppearance.MAX_TEXT_SCALE,
+        steps = 11,
+    )
+    Text(
+        text = stringResource(
+            R.string.config_text_size_value,
+            String.format(locale, "%.0f", appearance.effectiveTextScale * 100),
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun BackgroundChoice(
+    label: Int,
+    value: WidgetBackground,
+    appearance: WidgetAppearance,
+    onChange: ((WidgetAppearance) -> WidgetAppearance) -> Unit,
+) {
+    FilterChip(
+        selected = appearance.background == value,
+        onClick = { onChange { it.copy(background = value) } },
+        label = { Text(stringResource(label)) },
+    )
+}
+
+@Composable
+private fun ToneChoice(
+    label: Int,
+    value: WidgetTextTone,
+    appearance: WidgetAppearance,
+    onChange: ((WidgetAppearance) -> WidgetAppearance) -> Unit,
+) {
+    FilterChip(
+        selected = appearance.textTone == value,
+        onClick = { onChange { it.copy(textTone = value) } },
+        label = { Text(stringResource(label)) },
+    )
 }
 
 @Composable

@@ -63,6 +63,29 @@
     <string name="config_threshold_value">The danger window covers hours at or above UV %1$s</string>
     <string name="config_threshold_default_note">3.0 is where the WHO first advises protection.</string>
 
+    <string name="config_tab_forecast">Forecast</string>
+    <string name="config_tab_appearance">Appearance</string>
+
+    <string name="config_background">Background</string>
+    <string name="config_background_none">None</string>
+    <string name="config_background_follow">Follow app</string>
+    <string name="config_background_light">Light</string>
+    <string name="config_background_dark">Dark</string>
+    <string name="config_background_none_note">Transparent, so the wallpaper shows through and opacity does not apply.</string>
+
+    <string name="config_opacity">Opacity</string>
+    <string name="config_opacity_value">%1$s%% opaque</string>
+
+    <string name="config_text_colour">Text colour</string>
+    <string name="config_text_auto">Automatic</string>
+    <string name="config_text_light">Light</string>
+    <string name="config_text_dark">Dark</string>
+    <string name="config_text_auto_note">Contrasts with the chosen background, or follows the system theme when the background does.</string>
+    <string name="config_band_note">The UV number keeps its WHO band colour whatever you choose here &#8212; severity should not be a matter of taste.</string>
+
+    <string name="config_text_size">Text size</string>
+    <string name="config_text_size_value">%1$s%% of normal</string>
+
     <string name="config_save">Save</string>
     <string name="config_save_blocked">Choose a place, or follow your location, to save</string>
 </resources>

@@ -1,0 +1,75 @@
+package dev.guttermonk.openuv.widget
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import androidx.glance.color.ColorProvider as dayNight
+import androidx.glance.unit.ColorProvider
+import dev.guttermonk.openuv.core.Staleness
+import dev.guttermonk.openuv.core.UvBand
+import dev.guttermonk.openuv.core.ui.ResolvedTone
+import dev.guttermonk.openuv.core.ui.WidgetAppearance
+import dev.guttermonk.openuv.core.ui.WidgetBackground
+
+/**
+ * Appearance settings turned into the handful of values a face actually draws with.
+ *
+ * Resolved once per draw and passed down, so no composable reaches for a global palette and
+ * no font size is written as a bare number. Band colours are deliberately *not* here: they
+ * encode severity, and a user-chosen text colour has no business overriding them.
+ */
+internal data class FaceStyle(
+    val surface: ColorProvider,
+    val primaryText: ColorProvider,
+    val secondaryText: ColorProvider,
+    val muted: ColorProvider,
+    val warning: ColorProvider,
+    val scale: Float,
+) {
+    /** Every font size on every face goes through here, so one setting moves all of them. */
+    fun sp(base: Int): TextUnit = (base * scale).sp
+
+    fun band(band: UvBand): ColorProvider = UvColors.band(band)
+
+    fun headline(band: UvBand, staleness: Staleness): ColorProvider = when (staleness) {
+        Staleness.FRESH -> UvColors.band(band)
+        Staleness.STALE, Staleness.VERY_STALE -> muted
+    }
+
+    companion object {
+        fun of(appearance: WidgetAppearance): FaceStyle {
+            val alpha = appearance.effectiveOpacity
+
+            val surface = when (appearance.background) {
+                // Transparent still has to be a colour: Glance needs something to set, and
+                // alpha 0 is what makes the backdrop disappear rather than go black.
+                WidgetBackground.NONE -> ColorProvider(Color.Transparent)
+                WidgetBackground.FOLLOW_APP -> dayNight(
+                    UvColors.LIGHT_SURFACE.copy(alpha = alpha),
+                    UvColors.DARK_SURFACE.copy(alpha = alpha),
+                )
+                WidgetBackground.LIGHT -> ColorProvider(UvColors.LIGHT_SURFACE.copy(alpha = alpha))
+                WidgetBackground.DARK -> ColorProvider(UvColors.DARK_SURFACE.copy(alpha = alpha))
+            }
+
+            // FOLLOW_SYSTEM stays a day/night provider rather than being resolved now: the
+            // platform swaps it at draw time, so a widget left on screen through a theme
+            // change repaints itself without waiting for a refresh.
+            fun text(onLight: Color, onDark: Color): ColorProvider =
+                when (appearance.resolvedTextTone) {
+                    ResolvedTone.DARK -> ColorProvider(onLight)
+                    ResolvedTone.LIGHT -> ColorProvider(onDark)
+                    ResolvedTone.FOLLOW_SYSTEM -> dayNight(onLight, onDark)
+                }
+
+            return FaceStyle(
+                surface = surface,
+                primaryText = text(UvColors.LIGHT_PRIMARY, UvColors.DARK_PRIMARY),
+                secondaryText = text(UvColors.LIGHT_SECONDARY, UvColors.DARK_SECONDARY),
+                muted = text(UvColors.LIGHT_MUTED, UvColors.DARK_MUTED),
+                warning = text(UvColors.LIGHT_WARNING, UvColors.DARK_WARNING),
+                scale = appearance.effectiveTextScale,
+            )
+        }
+    }
+}

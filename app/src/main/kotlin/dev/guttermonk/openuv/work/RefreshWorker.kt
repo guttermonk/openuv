@@ -25,7 +25,7 @@ class RefreshWorker(
 
         return try {
             when (val snapshot = UvGraph.from(context).snapshot(forceRefresh = true)) {
-                WidgetSnapshot.NeedsLocation -> {
+                is WidgetSnapshot.NeedsLocation -> {
                     redraw()
                     // Nothing to fetch for, so stop burning wakeups on it. ConfigActivity
                     // restarts the chain the moment a location is saved.
