@@ -64,72 +64,57 @@ first. If you intend to track releases, start with a release build.
 
 ## Cutting a release
 
-Signing goes through a **PKCS#11 token** (YubiKey PIV slot 9c). The Android Gradle Plugin
-cannot drive a PKCS#11 keystore — its `signingConfig` wants a `storeFile` on disk — so
-`assembleRelease` deliberately produces `app-release-unsigned.apk` and
-[`tools/sign-release.sh`](tools/sign-release.sh) signs it afterwards. An unsigned release
-output is the expected state here, not a misconfiguration.
+Signing reads `keystore.properties` from the repo root — the same arrangement as Auxio and
+Lawnchair, down to the four key names, so the convention carries across projects.
 
-Note this is a *different* key from the one signing the git commits: those are `ed25519-sk`
-(FIDO2 over SSH), and the APK signature schemes support only RSA and ECDSA. Same YubiKey,
-different applet.
+It is optional in the build. A clone without that file still runs `assembleRelease`, it just
+produces `app-release-unsigned.apk`, which will not install. Making the keystore mandatory
+would break the build for everyone who is not the maintainer.
 
-### One-time setup
+The YubiKey is not involved. It signs the git commits and tags (`ed25519-sk`, FIDO2 over
+SSH), but the APK signature schemes support only RSA and ECDSA and `apksigner` needs a
+keystore rather than an SSH key — so APK signing is a separate key in a separate file. Using
+the YubiKey here would mean its PIV applet, which needs a PC/SC daemon that FIDO2 does not.
+Not worth the extra moving part.
 
-PIV rides on CCID, so the system needs a PC/SC daemon — nothing in this repo can start it:
-
-```nix
-services.pcscd.enable = true;
-```
-
-Then generate the key, import it, and **back it up before deleting the plaintext**:
+### One-time
 
 ```sh
-openssl genrsa -out openuv-signing.key 4096
-openssl req -new -x509 -key openuv-signing.key -out openuv-signing.crt \
-  -days 10000 -subj "/CN=openuv/O=guttermonk"
-
-yubico-piv-tool -s 9c -a import-key -i openuv-signing.key
-yubico-piv-tool -s 9c -a import-certificate -i openuv-signing.crt
+nix develop --command keytool -genkeypair -v \
+  -keystore ~/Programs/github/keystores/openuv-release.jks \
+  -alias openuv -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=openuv, O=guttermonk"
 ```
 
-The token is a convenience, not the only copy, and that is deliberate. An APK signing key
-has no recovery path: lose it and every user must uninstall before they can take another
-update, because Android refuses an upgrade signed by a different key. Slot 9c prompts for a
-PIN on every signature, so day-to-day use still requires the hardware.
+Then `keystore.properties` at the repo root (gitignored):
+
+```properties
+storeFile=/home/greg/Programs/github/keystores/openuv-release.jks
+storePassword=…
+keyAlias=openuv
+keyPassword=…
+```
+
+`storeFile` is resolved through `rootProject.file()`, so an absolute path works and keeps the
+key outside the working tree — gitignored is one `git add -f` away from published.
+
+**Back the keystore up.** An APK signing key has no recovery path: lose it and every user has
+to uninstall before they can take another update, because Android refuses an upgrade signed
+by a different key.
 
 ### Per release
 
 ```sh
 # bump versionCode and versionName in app/build.gradle.kts, then commit
 nix develop --command gradle :app:assembleRelease
-SIGNING_ALIAS='…' nix develop --command tools/sign-release.sh
+cp app/build/outputs/apk/release/app-release.apk openuv-0.1.0.apk
 git tag -s v0.1.0 -m "openuv 0.1.0" && git push origin v0.1.0
 gh release create v0.1.0 openuv-0.1.0.apk --title "openuv 0.1.0" --notes "…"
 ```
 
-Run the script once without `SIGNING_ALIAS` and it lists the aliases the token reports. It
-zipaligns before signing (aligning afterwards would invalidate the signature) and prints the
-certificate digests at the end — check those match your previous releases.
-
 `versionCode` must increase every release or Android refuses the upgrade. Attach one APK per
 release and name it meaningfully: installers pick assets by name, and two APKs on one
 release is ambiguous.
-
-### Without a token
-
-A `keystore.properties` at the repo root (gitignored) makes Gradle sign the release itself,
-for CI or if PC/SC is unavailable:
-
-```properties
-storeFile=/home/you/.android/openuv-release.jks
-storePassword=…
-keyAlias=openuv
-keyPassword=…
-```
-
-Use one path or the other. Both must hold the *same* key, or the resulting APKs cannot
-upgrade each other.
 
 ## Sources
 
