@@ -138,9 +138,23 @@ private fun FullFace(model: WidgetModel.Ready) {
             )
         }
 
-        // Weighted on both sides rather than only above the footer. With a single spacer
-        // the window block stayed pinned under the headline and left a dead band across the
-        // middle of a two-cell-tall widget; splitting the slack centres it instead.
+        Spacer(GlanceModifier.height(6.dp))
+
+        // Directly under the band: the reading and what to do about it read as one
+        // statement. Coloured by the band so the two agree at a glance, and dimmed along
+        // with everything else once the reading goes stale.
+        Text(
+            text = LocalContext.current.getString(protectionText(model.protection)),
+            style = TextStyle(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = UvColors.headline(model.band, model.staleness),
+            ),
+        )
+
+        // All of the slack sits here, which anchors the forecast to the bottom of the
+        // widget and keeps the two clusters — what it is now, and what the day looks like
+        // — visually separate rather than running together.
         Spacer(GlanceModifier.defaultWeight())
 
         if (window == null) {
@@ -173,20 +187,7 @@ private fun FullFace(model: WidgetModel.Ready) {
             )
         }
 
-        Spacer(GlanceModifier.height(6.dp))
-
-        // Coloured by the band so the advice and the number agree at a glance, and dimmed
-        // along with everything else once the reading goes stale.
-        Text(
-            text = LocalContext.current.getString(protectionText(model.protection)),
-            style = TextStyle(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = UvColors.headline(model.band, model.staleness),
-            ),
-        )
-
-        Spacer(GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.height(4.dp))
 
         Text(
             text = model.footer,
