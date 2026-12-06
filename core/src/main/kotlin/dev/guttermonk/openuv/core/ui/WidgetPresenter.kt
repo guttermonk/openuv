@@ -19,9 +19,6 @@ import java.util.Locale
 /** Device clock preference. Only affects how window edges are written out. */
 enum class TimeFormat { H24, H12 }
 
-/** Which day the window being shown belongs to. */
-enum class WindowDay { TODAY, TOMORROW }
-
 /**
  * Everything the widgets draw, as strings and enums.
  *
@@ -36,22 +33,40 @@ sealed interface WidgetModel {
         val uvNow: Int?,
         val uvNowExact: Double?,
         val band: UvBand,
-        val window: WindowView?,
-        val day: WindowDay,
+
         /**
          * What to actually do about it.
          *
-         * Keyed to the window's *peak* rather than the current reading, because the window
-         * is a plan for the day: at 9am with UV 0 and an afternoon peak of 9, "no
-         * protection required" would be true and useless. Falls back to the live reading
-         * only when there is no window to plan around.
+         * Keyed to today's *peak* rather than the reading at this instant, because a day is
+         * a plan: at 9am with UV 0 and an afternoon peak of 9, "no protection required"
+         * would be true and useless. Today's, not the next window's — every face leads with
+         * today, and advice about a day that has not started yet does not belong beside the
+         * current reading.
          */
         val protection: UvProtection,
+
+        /** Today's danger window, or `null` when today never crosses the threshold. */
+        val today: WindowView?,
+
+        /**
+         * Tomorrow's danger window. `null` covers two different things, which is why
+         * [tomorrowKnown] exists: tomorrow is safe, or the forecast does not reach it.
+         */
+        val tomorrow: WindowView?,
+
+        /**
+         * Whether the forecast covers tomorrow at all.
+         *
+         * Without this, a series that simply stops cannot be told apart from a forecast
+         * day that genuinely stays low — and the face would answer "safe all day" to a
+         * question it has no data to answer.
+         */
+        val tomorrowKnown: Boolean,
 
         /**
          * Today's highest UV, present even on a day that never crosses the threshold —
          * which is exactly when it carries the most information, since there is no window
-         * to describe. Distinct from [window], which may be describing tomorrow.
+         * to describe. `null` only when the forecast does not cover today at all.
          */
         val todayPeak: String?,
 
@@ -66,11 +81,10 @@ sealed interface WidgetModel {
         val todayAverage: String?,
 
         /**
-         * Today never crosses the threshold.
+         * Today is forecast and never crosses the threshold.
          *
-         * Not inferable from [window] being null, which only says that *neither* today nor
-         * tomorrow has one — the common case here is a safe today alongside a tomorrow
-         * that does have a window, and [window] then describes tomorrow.
+         * Requires the data to exist. "No window found" and "no forecast" are the same
+         * absence to a null check, and only one of them licenses saying a day is safe.
          */
         val todaySafe: Boolean,
 
@@ -79,7 +93,7 @@ sealed interface WidgetModel {
          * never existed.
          *
          * Being non-null is what "evening" means here: today's figures have become a
-         * record rather than a forecast, and the guidance now describes tomorrow.
+         * record rather than a forecast.
          */
         val todayEndedAt: String?,
 
@@ -138,34 +152,39 @@ class WidgetPresenter(
     }
 
     private fun present(state: UvState.Loaded): WidgetModel.Ready {
+        val zone = state.forecast.zone
         val now = clock.instant()
         val exact = DangerWindows.uvAt(state.forecast, now)
-        val dated = DangerWindows.forDisplay(state.forecast, now, threshold)
 
-        // Today specifically, not whichever day `dated` landed on. The two differ exactly
-        // when today has no window, and that is the case worth reporting.
-        val today = now.atZone(state.forecast.zone).toLocalDate()
-        val todayPeak = DangerWindows.dayPeak(state.forecast, today)
-        val todayWindow = DangerWindows.compute(state.forecast, today, threshold)
+        val todayDate = now.atZone(zone).toLocalDate()
+        val tomorrowDate = todayDate.plusDays(1)
+
+        val todayPeak = DangerWindows.dayPeak(state.forecast, todayDate)
+        val todayWindow = DangerWindows.compute(state.forecast, todayDate, threshold)
+        // A null peak means the series holds no samples for that date at all, which is the
+        // only honest way to tell "forecast, and quiet" from "not forecast".
+        val tomorrowPeak = DangerWindows.dayPeak(state.forecast, tomorrowDate)
+        val tomorrowWindow = DangerWindows.compute(state.forecast, tomorrowDate, threshold)
 
         return WidgetModel.Ready(
             // Integer, matching how the index is published and read aloud. It also hides
             // the sub-point noise the sources disagree about anyway.
             uvNow = exact?.let { Math.round(it).toInt().coerceAtLeast(0) },
             uvNowExact = exact,
-            // Band follows the live reading when there is one; otherwise the day's peak,
-            // so the face is never coloured as Low on an Extreme day.
-            band = UvBand.of(exact ?: dated?.value?.peak ?: 0.0),
-            window = dated?.value?.let(::view),
-            protection = UvProtection.of(dated?.value?.peak ?: exact ?: 0.0),
+            // Band follows the live reading when there is one; otherwise today's peak, so
+            // the face is never coloured as Low on an Extreme day.
+            band = UvBand.of(exact ?: todayPeak ?: 0.0),
+            protection = UvProtection.of(todayPeak ?: exact ?: 0.0),
+            today = todayWindow?.let(::view),
+            tomorrow = tomorrowWindow?.let(::view),
+            tomorrowKnown = tomorrowPeak != null,
             todayPeak = todayPeak?.let(::oneDecimal),
-            todayAverage = (todayWindow?.average ?: DangerWindows.dayAverage(state.forecast, today))
+            todayAverage = (todayWindow?.average ?: DangerWindows.dayAverage(state.forecast, todayDate))
                 ?.let(::oneDecimal),
-            todaySafe = todayWindow == null,
+            todaySafe = todayPeak != null && todayWindow == null,
             todayEndedAt = todayWindow
-                ?.takeIf { it.hasEndedBy(now.atZone(state.forecast.zone)) }
+                ?.takeIf { it.hasEndedBy(now.atZone(zone)) }
                 ?.let { time(it.end.toLocalTime()) },
-            day = dated?.let { dayOf(it.date, now, state.forecast.zone) } ?: WindowDay.TODAY,
             sourceLabel = state.source.label,
             ageLabel = ageLabel(state.age),
             staleness = state.staleness,
@@ -211,8 +230,6 @@ class WidgetPresenter(
 
     // The comparison has to happen in the *location's* zone, not the clock's. A widget set
     // to Sydney while the device clock reads UTC would otherwise label today as tomorrow.
-    private fun dayOf(date: LocalDate, now: Instant, zone: ZoneId): WindowDay =
-        if (date == now.atZone(zone).toLocalDate()) WindowDay.TODAY else WindowDay.TOMORROW
 
     private fun time(at: LocalTime): String = when (timeFormat) {
         TimeFormat.H24 -> String.format(Locale.ROOT, "%d:%02d", at.hour, at.minute)

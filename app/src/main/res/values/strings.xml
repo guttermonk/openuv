@@ -24,6 +24,9 @@
     <string name="no_window_short">safe</string>
     <!-- %1$s is the time today's danger window closed, already locale-formatted. -->
     <string name="window_ended">ended %1$s</string>
+    <!-- Said instead of "safe" when the forecast simply does not reach that day. -->
+    <string name="no_forecast">no forecast</string>
+    <string name="no_forecast_short">no data</string>
 
     <!--
       WHO Global Solar UV Index guidance, condensed to fit a widget. Three tiers, because

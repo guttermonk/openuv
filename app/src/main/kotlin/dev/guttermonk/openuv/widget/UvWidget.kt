@@ -37,7 +37,6 @@ import dev.guttermonk.openuv.config.ConfigActivity
 import dev.guttermonk.openuv.core.Staleness
 import dev.guttermonk.openuv.core.UvProtection
 import dev.guttermonk.openuv.core.ui.WidgetModel
-import dev.guttermonk.openuv.core.ui.WindowDay
 import dev.guttermonk.openuv.work.RefreshScheduler
 import java.util.Locale
 
@@ -117,7 +116,7 @@ internal fun UvFace(snapshot: WidgetSnapshot, compact: Boolean) {
 
 @Composable
 private fun FullFace(model: WidgetModel.Ready) {
-    val window = model.window
+    val context = LocalContext.current
 
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -144,13 +143,12 @@ private fun FullFace(model: WidgetModel.Ready) {
         // statement. Coloured by the band so the two agree at a glance, and dimmed along
         // with everything else once the reading goes stale.
         Text(
-            text = LocalContext.current.getString(protectionText(model.protection)),
+            text = context.getString(protectionText(model.protection)),
             style = TextStyle(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                // Once today's window has closed this describes tomorrow, so it is dimmed
-                // rather than removed: still worth reading tonight, no longer a call to
-                // act now. The band colour would assert the opposite.
+                // Dimmed once today's window has closed: still worth reading, no longer a
+                // call to act. The band colour would assert the opposite.
                 color = if (model.todayEndedAt != null) {
                     UvColors.muted
                 } else {
@@ -159,75 +157,57 @@ private fun FullFace(model: WidgetModel.Ready) {
             ),
         )
 
-        // Today's own figures, which on a day below the threshold are the only numbers
-        // describing today at all — the window below may well belong to tomorrow.
-        model.todayPeak?.let { peak ->
-            val context = LocalContext.current
-            Text(
-                // No "today" prefix: this line's position under the headline already says
-                // which day it describes, and the word cost room the figures can use.
-                // Three states share one slot: never crossed, already finished, or still to
-                // come. Without the middle one today's numbers read as live all evening.
-                text = buildString {
-                    val endedAt = model.todayEndedAt
-                    if (model.todaySafe) {
-                        append(context.getString(R.string.no_window_inline))
-                        append(" · ")
-                    } else if (endedAt != null) {
-                        append(context.getString(R.string.window_ended, endedAt))
-                        append(" · ")
-                    }
-                    append("peak ")
-                    append(peak)
-                    model.todayAverage?.let {
-                        append(" · avg ")
-                        append(it)
-                    }
-                },
-                style = TextStyle(fontSize = 13.sp, color = UvColors.secondaryText),
-            )
-        }
+        Spacer(GlanceModifier.height(2.dp))
 
-        // All of the slack sits here, which anchors the forecast to the bottom of the
-        // widget and keeps the two clusters — what it is now, and what the day looks like
-        // — visually separate rather than running together.
+        // Today's line, carrying its window times as well as its figures. One status slot
+        // holds whichever of the three states today is in: never crossed, already
+        // finished, or running/ahead — in which case the times themselves say so.
+        Text(
+            text = buildString {
+                val endedAt = model.todayEndedAt
+                val todayWindow = model.today
+                when {
+                    model.todaySafe -> append(context.getString(R.string.no_window_inline))
+                    endedAt != null -> append(context.getString(R.string.window_ended, endedAt))
+                    todayWindow != null -> append("${todayWindow.start} → ${todayWindow.end}")
+                    // No peak either: the forecast does not reach today at all.
+                    else -> append(context.getString(R.string.no_forecast))
+                }
+                model.todayPeak?.let {
+                    append(" · peak ")
+                    append(it)
+                }
+                model.todayAverage?.let {
+                    append(" · avg ")
+                    append(it)
+                }
+            },
+            style = TextStyle(
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = UvColors.primaryText,
+            ),
+        )
+
+        // All of the slack sits here, which anchors tomorrow to the bottom of the widget
+        // and keeps the two days from running together.
         Spacer(GlanceModifier.defaultWeight())
 
-        if (window == null) {
-            Text(
-                text = LocalContext.current.getString(R.string.no_window),
-                style = TextStyle(fontSize = 16.sp, color = UvColors.secondaryText),
-            )
-        } else {
-            if (model.day == WindowDay.TOMORROW) {
-                Text(
-                    text = LocalContext.current.getString(R.string.tomorrow),
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = UvColors.muted,
-                    ),
-                )
-            }
-            // Peak on the same line as the times it belongs to, so the number up top and
-            // the number down here can never be mistaken for each other.
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = "${window.start} → ${window.end}",
-                    style = TextStyle(
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = UvColors.primaryText,
-                    ),
-                )
-                Spacer(GlanceModifier.width(6.dp))
-                Text(
-                    // Same middot used between every other pair of figures on the face.
-                    text = "· peak ${window.peak}",
-                    style = TextStyle(fontSize = 13.sp, color = UvColors.secondaryText),
-                )
-            }
-        }
+        Text(
+            text = buildString {
+                append(context.getString(R.string.tomorrow))
+                append(" · ")
+                val tomorrow = model.tomorrow
+                when {
+                    // Not knowing is not the same as safe, and only one of them is a claim
+                    // the widget is entitled to make.
+                    !model.tomorrowKnown -> append(context.getString(R.string.no_forecast))
+                    tomorrow == null -> append(context.getString(R.string.no_window_inline))
+                    else -> append("${tomorrow.start} → ${tomorrow.end} · peak ${tomorrow.peak}")
+                }
+            },
+            style = TextStyle(fontSize = 12.sp, color = UvColors.muted),
+        )
 
         Spacer(GlanceModifier.height(4.dp))
 
@@ -247,7 +227,6 @@ private fun FullFace(model: WidgetModel.Ready) {
  */
 @Composable
 internal fun CompactFace(model: WidgetModel.Ready) {
-    val window = model.window
     val context = LocalContext.current
 
     Row(
@@ -263,29 +242,27 @@ internal fun CompactFace(model: WidgetModel.Ready) {
                 style = TextStyle(fontSize = 9.sp, color = UvColors.secondaryText),
             )
 
-            if (window == null) {
+            // Today only. At this size a day label would cost a line, and an unlabelled
+            // tomorrow reads as today — the one mistake worth designing out.
+            val todayWindow = model.today
+            val endedAt = model.todayEndedAt
+            Text(
+                text = when {
+                    model.todaySafe -> context.getString(R.string.no_window)
+                    endedAt != null -> context.getString(R.string.window_ended, endedAt)
+                    todayWindow != null -> "${todayWindow.start} → ${todayWindow.end}"
+                    else -> context.getString(R.string.no_forecast)
+                },
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = UvColors.primaryText,
+                ),
+            )
+
+            model.todayPeak?.let { peak ->
                 Text(
-                    text = context.getString(R.string.no_window),
-                    style = TextStyle(fontSize = 12.sp, color = UvColors.secondaryText),
-                )
-            } else {
-                // Prefixed onto the times rather than placed near the band, where it
-                // looked like it was qualifying the severity instead of the window.
-                val prefix = if (model.day == WindowDay.TOMORROW) {
-                    context.getString(R.string.tomorrow) + " · "
-                } else {
-                    ""
-                }
-                Text(
-                    text = "$prefix${window.start} → ${window.end}",
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = UvColors.primaryText,
-                    ),
-                )
-                Text(
-                    text = "peak ${window.peak} · avg ${window.average}",
+                    text = "peak $peak" + (model.todayAverage?.let { " · avg $it" } ?: ""),
                     style = TextStyle(fontSize = 9.sp, color = UvColors.secondaryText),
                 )
             }

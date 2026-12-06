@@ -119,7 +119,10 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
 
 @Composable
 private fun MiniReady(model: WidgetModel.Ready) {
-    val window = model.window
+    // Today only. There is no room for a day label here, and an unlabelled tomorrow is
+    // indistinguishable from today — which is precisely the reading that gets someone burnt.
+    val todayWindow = model.today
+    val context = LocalContext.current
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Headline(model, size = 32)
@@ -127,9 +130,13 @@ private fun MiniReady(model: WidgetModel.Ready) {
         // Hour-rounded and rounded outward: at this size there is no room for 08:34, and
         // under-reporting the window would be the one error that actually burns someone.
         Text(
-            // "safe" rather than a dash: one cell has room for a word, and a dash reads as
-            // missing data instead of as a day that needs no protection.
-            text = window?.compact ?: LocalContext.current.getString(R.string.no_window_short),
+            text = when {
+                todayWindow != null -> todayWindow.compact
+                // A word rather than a dash: a dash reads as missing data instead of as a
+                // day that needs no protection, and the two are not the same answer.
+                model.todaySafe -> context.getString(R.string.no_window_short)
+                else -> context.getString(R.string.no_forecast_short)
+            },
             style = TextStyle(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
@@ -137,9 +144,9 @@ private fun MiniReady(model: WidgetModel.Ready) {
             ),
         )
 
-        if (window != null) {
+        model.todayPeak?.let { peak ->
             Text(
-                text = "${window.peak} ⌀${window.average}",
+                text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
                 style = TextStyle(fontSize = 9.sp, color = UvColors.secondaryText),
             )
         }

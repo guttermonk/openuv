@@ -80,20 +80,19 @@ class WidgetPresenterTest {
     @Test
     fun `the window reads out with interpolated edges`() {
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
-        val window = assertNotNull(model.window)
+        val window = assertNotNull(model.today)
 
         assertEquals("8:34", window.start)
         assertEquals("17:58", window.end)
         assertEquals("9.4", window.peak)
         assertEquals("6.9", window.average)
-        assertEquals(WindowDay.TODAY, model.day)
     }
 
     @Test
     fun `the compact form rounds outward for the 1x1`() {
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
 
-        assertEquals("8–18", assertNotNull(model.window).compact)
+        assertEquals("8–18", assertNotNull(model.today).compact)
     }
 
     @Test
@@ -112,7 +111,7 @@ class WidgetPresenterTest {
 
         val state = UvState.Loaded(afternoonOnly, false, Duration.ZERO, Staleness.FRESH, emptyList())
         val model = assertIs<WidgetModel.Ready>(presenter().present(state))
-        val window = assertNotNull(model.window)
+        val window = assertNotNull(model.today)
 
         assertEquals("≤14:00", window.start)
         assertTrue(window.startClipped)
@@ -128,20 +127,24 @@ class WidgetPresenterTest {
 
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded(curve = winter)))
 
-        assertNull(model.window)
+        assertNull(model.today)
         assertEquals(2, model.uvNow)
         assertEquals(UvBand.LOW, model.band)
     }
 
     @Test
-    fun `after the window closes the display rolls to tomorrow`() {
+    fun `today stays today after its window closes, with tomorrow reported alongside`() {
+        // The face no longer rolls forward: every size leads with today, and tomorrow is
+        // a separate statement rather than a substitute for it.
         clock.set(dayStart.plus(Duration.ofHours(20)))
         val twoDays = sydneyCurve + sydneyCurve
 
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded(curve = twoDays)))
 
-        assertEquals(WindowDay.TOMORROW, model.day)
-        assertEquals("8:34", assertNotNull(model.window).start)
+        assertEquals("8:34", assertNotNull(model.today).start)
+        assertEquals("17:58", model.todayEndedAt)
+        assertEquals("8:34", assertNotNull(model.tomorrow).start)
+        assertTrue(model.tomorrowKnown)
     }
 
     @Test
@@ -162,7 +165,7 @@ class WidgetPresenterTest {
         val model = assertIs<WidgetModel.Ready>(presenter().present(state))
 
         assertNull(model.uvNow, "the series does not reach the present")
-        assertNull(model.window, "nor does it cover the current day")
+        assertNull(model.today, "nor does it cover the current day")
         assertEquals(UvBand.LOW, model.band)
     }
 
@@ -191,11 +194,11 @@ class WidgetPresenterTest {
             presenter().present(loaded(curve = quietToday + busyTomorrow)),
         )
 
-        assertEquals(WindowDay.TOMORROW, model.day)
         assertEquals("2.1", model.todayPeak)
         assertTrue(model.todaySafe, "today never reaches the threshold")
-        // The window's peak describes tomorrow, and must not be confused with today's.
-        assertEquals("3.9", assertNotNull(model.window).peak)
+        assertNull(model.today, "a safe day has no window")
+        // Tomorrow's figures live in their own field, so no face can show them unlabelled.
+        assertEquals("3.9", assertNotNull(model.tomorrow).peak)
 
         // A day below the threshold still has an average — over daylight, since there is
         // no window to average. It has to be below the day's peak and above zero.
@@ -213,20 +216,19 @@ class WidgetPresenterTest {
             presenter().present(loaded(curve = sydneyCurve + quietTomorrow)),
         )
 
-        // The window rolls forward, as intended.
-        assertEquals(WindowDay.TOMORROW, model.day)
-        assertEquals("3.9", assertNotNull(model.window).peak)
+        // Tomorrow is reported in its own right, never in place of today.
+        assertEquals("3.9", assertNotNull(model.tomorrow).peak)
 
-        // Today's figures stay on the face, but are now marked as a record rather than a
-        // forecast — without this they read as live all evening.
+        // Today's figures stay on the face, marked as a record rather than a forecast —
+        // without this they read as live all evening.
         assertTrue(!model.todaySafe)
         assertEquals("17:58", model.todayEndedAt)
         assertEquals("9.4", model.todayPeak)
         assertEquals("6.9", model.todayAverage)
 
-        // The advice is derived from tomorrow's peak. todayEndedAt being non-null is what
-        // tells the widget to dim it, so it reads as a plan rather than a call to act now.
-        assertEquals(UvProtection.REQUIRED, model.protection)
+        // Advice describes today, so it stays at today's 9.4 rather than switching to
+        // tomorrow's quieter 3.9. todayEndedAt is what tells the widget to dim it.
+        assertEquals(UvProtection.EXTRA, model.protection)
 
         assertEquals(1, model.uvNow)
         assertEquals(UvBand.LOW, model.band)
@@ -265,7 +267,7 @@ class WidgetPresenterTest {
 
     @Test
     fun `todaySafe is not confused by tomorrow having a window`() {
-        // model.window describes tomorrow here, so its nullness says nothing about today.
+        // model.today describes tomorrow here, so its nullness says nothing about today.
         val quietToday = List(24) { if (it in 9..15) 2.1 else 0.0 }
         val busyTomorrow = List(24) { if (it in 10..13) 3.9 else 0.0 }
         clock.set(dayStart.plus(Duration.ofHours(9)))
@@ -274,8 +276,38 @@ class WidgetPresenterTest {
             presenter().present(loaded(curve = quietToday + busyTomorrow)),
         )
 
-        assertNotNull(model.window, "tomorrow does have a window")
+        assertNotNull(model.tomorrow, "tomorrow does have a window")
+        assertNull(model.today, "today does not")
         assertTrue(model.todaySafe)
+    }
+
+    @Test
+    fun `a forecast that stops short says so instead of claiming safety`() {
+        // One day of data, asked in the evening. Tomorrow is unknown, not safe — and the
+        // difference matters, because only one of them licenses going outside unprotected.
+        clock.set(dayStart.plus(Duration.ofHours(19)))
+
+        val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
+
+        assertTrue(!model.tomorrowKnown, "there is no data for tomorrow")
+        assertNull(model.tomorrow)
+
+        // Today is still fully known, so its own figures remain trustworthy.
+        assertEquals("9.4", model.todayPeak)
+        assertTrue(!model.todaySafe)
+    }
+
+    @Test
+    fun `tomorrow being quiet is distinguished from tomorrow being unknown`() {
+        val quiet = List(24) { if (it in 9..15) 2.1 else 0.0 }
+        clock.set(dayStart.plus(Duration.ofHours(12)))
+
+        val model = assertIs<WidgetModel.Ready>(
+            presenter().present(loaded(curve = sydneyCurve + quiet)),
+        )
+
+        assertTrue(model.tomorrowKnown, "tomorrow is forecast")
+        assertNull(model.tomorrow, "and it stays below the threshold")
     }
 
     @Test
@@ -284,15 +316,14 @@ class WidgetPresenterTest {
         // diverged, the face would show two subtly different numbers for one day.
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
 
-        assertEquals(WindowDay.TODAY, model.day)
         assertEquals("9.4", model.todayPeak)
-        assertEquals("9.4", assertNotNull(model.window).peak)
+        assertEquals("9.4", assertNotNull(model.today).peak)
         assertTrue(!model.todaySafe)
 
         // The window's average, not the daylight one — so this figure matches what the
         // other faces show for the same day rather than being a second, lower statistic.
         assertEquals("6.9", model.todayAverage)
-        assertEquals(model.window!!.average, model.todayAverage)
+        assertEquals(model.today!!.average, model.todayAverage)
     }
 
     @Test
@@ -302,7 +333,7 @@ class WidgetPresenterTest {
 
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded(curve = winter)))
 
-        assertNull(model.window)
+        assertNull(model.today)
         assertEquals(UvProtection.NONE, model.protection)
     }
 
@@ -379,7 +410,7 @@ class WidgetPresenterTest {
         val model = assertIs<WidgetModel.Ready>(
             presenter(timeFormat = TimeFormat.H12).present(loaded()),
         )
-        val window = assertNotNull(model.window)
+        val window = assertNotNull(model.today)
 
         assertEquals("8:34am", window.start)
         assertEquals("5:58pm", window.end)
