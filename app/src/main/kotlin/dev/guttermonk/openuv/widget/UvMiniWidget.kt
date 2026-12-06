@@ -158,7 +158,7 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
     val context = LocalContext.current
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Headline(model, size = 32, style = style)
+        Headline(model, size = 28, style = style)
 
         // Hour-rounded and rounded outward: at this size there is no room for 08:34, and
         // under-reporting the window would be the one error that actually burns someone.
@@ -171,7 +171,7 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
                 else -> context.getString(R.string.no_forecast_short)
             },
             style = TextStyle(
-                fontSize = style.sp(11),
+                fontSize = style.sp(14),
                 fontWeight = FontWeight.Medium,
                 // Dimmed once the window has closed. There is no room for "ended" at this
                 // size, so the hours have to carry that themselves — at full strength they
@@ -193,7 +193,7 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
             model.todayPeak?.let { peak ->
                 Text(
                     text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
-                    style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                    style = TextStyle(fontSize = style.sp(12), color = style.secondaryText),
                     maxLines = 1,
                 )
             }

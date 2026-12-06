@@ -273,7 +273,7 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Headline(model, size = 34, style = style)
+        Headline(model, size = 30, style = style)
         Spacer(GlanceModifier.width(8.dp))
 
         Column(modifier = GlanceModifier.defaultWeight()) {
@@ -284,7 +284,7 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
             if (style.showsBandLabel && style.rows.band) {
                 Text(
                     text = model.band.label.uppercase(Locale.ROOT),
-                    style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                    style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
                     maxLines = 1,
                 )
             }
@@ -301,7 +301,7 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                     else -> context.getString(R.string.no_forecast)
                 },
                 style = TextStyle(
-                    fontSize = style.sp(13),
+                    fontSize = style.sp(15),
                     fontWeight = FontWeight.Medium,
                     // Dimmed once the window has closed, matching the 1x1: at full
                     // strength a time reads as something still ahead.
@@ -323,7 +323,7 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
             if (style.showsFooter && style.rows.footer) {
                 Text(
                     text = model.footer,
-                    style = TextStyle(fontSize = style.sp(8), color = footerColor(model, style)),
+                    style = TextStyle(fontSize = style.sp(10), color = footerColor(model, style)),
                     maxLines = 1,
                 )
             }

@@ -48,14 +48,18 @@ internal data class FaceStyle(
 
     companion object {
         /**
-         * Line heights at 100%, in dp, for the faces that can measure themselves. Text
-         * occupies roughly 1.25x its point size once leading is counted, and these are the
-         * sum over each face's lines plus its padding.
+         * Line heights at 100%, in dp. Text occupies roughly 1.25x its point size once
+         * leading is counted.
+         *
+         * The small faces deliberately keep their number closer in size to the lines
+         * beneath it than they once did. A 32sp number over 11sp and 9sp lines meant the
+         * caption was a third the size of what it captioned, so raising the overall scale
+         * fed the number first and left the readable content behind.
          */
         private val MINI_LINES = mapOf(
-            WidgetRows.Row.NUMBER to 46f,
-            WidgetRows.Row.WINDOW to 15f,
-            WidgetRows.Row.PEAK_AVERAGE to 12f,
+            WidgetRows.Row.NUMBER to 36f,
+            WidgetRows.Row.WINDOW to 18f,
+            WidgetRows.Row.PEAK_AVERAGE to 15f,
         )
 
         /**
@@ -71,10 +75,10 @@ internal data class FaceStyle(
         )
 
         private val COMPACT_LINES = mapOf(
-            WidgetRows.Row.BAND to 13f,
-            WidgetRows.Row.WINDOW to 18f,
-            WidgetRows.Row.PEAK_AVERAGE to 13f,
-            WidgetRows.Row.FOOTER to 12f,
+            WidgetRows.Row.BAND to 14f,
+            WidgetRows.Row.WINDOW to 19f,
+            WidgetRows.Row.PEAK_AVERAGE to 14f,
+            WidgetRows.Row.FOOTER to 13f,
         )
 
         /**
@@ -102,17 +106,16 @@ internal data class FaceStyle(
         private const val FULL_PADDING: Float = 36f
 
         /**
-         * Hard ceiling on the small faces, independent of what fits.
+         * Hard ceiling on the small faces, independent of what the fitting calculates.
          *
-         * Three lines need about 79dp in a cell of roughly 70, and four lines are tighter
-         * still, so neither has headroom above 100% — the text-size setting can shrink
-         * them but not grow them. Enforced separately from the fitting because the fitting
-         * depends on estimates of line height and on a size the launcher reports, and both
-         * have proved optimistic; this holds even when they are wrong.
+         * A backstop rather than the main mechanism: the fitting depends on estimated line
+         * heights and on a size the launcher reports, and both have proved unreliable in
+         * each direction. This holds even when they are wrong.
          *
-         * The large face has real room and keeps the full range.
+         * Raised from 1.0 after seeing a 1x1 on screen with roughly a quarter of its cell
+         * unused at that limit. The large face has real room and keeps the full range.
          */
-        const val SMALL_FACE_MAX_SCALE: Float = 1f
+        const val SMALL_FACE_MAX_SCALE: Float = 1.25f
 
         /**
          * @param fitLimit the largest scale this face has room for, from
