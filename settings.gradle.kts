@@ -13,7 +13,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "uvwidget"
+rootProject.name = "openuv"
 
 include(":core")
 

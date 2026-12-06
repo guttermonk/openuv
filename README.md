@@ -1,4 +1,4 @@
-# uvwidget
+# openuv
 
 An Android home-screen widget showing the UV index in large numbers, alongside the start
 and stop times of the day's danger window and that window's peak and average.
@@ -80,7 +80,7 @@ curl -s "https://api.open-meteo.com/v1/forecast?latitude=39.74&longitude=-104.99
 curl -s "https://currentuvindex.com/api/v1/uvi?latitude=-33.87&longitude=151.21" \
   -o currentuvindex-sydney.json
 
-curl -s -H "User-Agent: uvwidget/0.1 you@example.com" \
+curl -s -H "User-Agent: openuv/0.1 you@example.com" \
   "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=-33.87&lon=151.21" \
   -o met-no-sydney.json
 ```

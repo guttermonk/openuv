@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">UV Widget</string>
+    <string name="app_name">OpenUV</string>
 
     <string name="widget_label">UV index</string>
     <string name="widget_description">UV index with the day\'s danger window, peak and average.</string>
@@ -15,7 +15,7 @@
     <string name="no_window">No danger window</string>
     <string name="tomorrow">tomorrow</string>
 
-    <string name="config_title">UV widget</string>
+    <string name="config_title">OpenUV</string>
 
     <string name="config_location">Location</string>
     <string name="config_location_fixed">Fixed place</string>

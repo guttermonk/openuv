@@ -18,5 +18,5 @@
     android:targetCellWidth="4"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
-    android:configure="dev.guttermonk.uvwidget.config.ConfigActivity"
+    android:configure="dev.guttermonk.openuv.config.ConfigActivity"
     android:widgetFeatures="reconfigurable|configuration_optional" />

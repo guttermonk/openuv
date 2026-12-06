@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.guttermonk.uvwidget"
+    namespace = "dev.guttermonk.openuv"
     // 36 because androidx.core 1.17 requires it. compileSdk only governs which APIs are
     // visible at build time, so it is safe to move ahead of targetSdk.
     compileSdk = 36
@@ -18,7 +18,7 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "dev.guttermonk.uvwidget"
+        applicationId = "dev.guttermonk.openuv"
         // 26 gives java.time natively, so :core needs no desugaring.
         minSdk = 26
         // Deliberately behind compileSdk: targetSdk is what opts the app into new runtime
