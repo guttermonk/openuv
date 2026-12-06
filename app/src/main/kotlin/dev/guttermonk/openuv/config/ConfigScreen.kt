@@ -309,18 +309,6 @@ private fun AppearanceTab(
         ),
     )
 
-    // Right below the background size, because the two do the same thing from opposite
-    // sides: one holds the background back from the cell, the other holds the text back
-    // from the background. Both come out of the height the text has to work with.
-    Section(stringResource(R.string.config_inner_padding))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PaddingChoice(R.string.config_padding_none, WidgetPadding.NONE, appearance, onChange)
-        PaddingChoice(R.string.config_padding_tight, WidgetPadding.TIGHT, appearance, onChange)
-        PaddingChoice(R.string.config_padding_normal, WidgetPadding.NORMAL, appearance, onChange)
-        PaddingChoice(R.string.config_padding_roomy, WidgetPadding.ROOMY, appearance, onChange)
-    }
-    Hint(stringResource(R.string.config_inner_padding_note))
-
     Section(stringResource(R.string.config_corner_radius))
     val radius = appearance.effectiveCornerRadius
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -458,6 +446,17 @@ private fun WidgetsTab(
         // Said here rather than discovered by dragging it and seeing nothing happen.
         Hint(stringResource(R.string.config_rows_large_note))
     }
+
+    // Directly above text size, because the two trade against each other for the same
+    // height: on the 2x1 this padding is about a fifth of what the face needs.
+    Section(stringResource(R.string.config_inner_padding))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PaddingChoice(R.string.config_padding_none, WidgetPadding.NONE, face, appearance, onChange)
+        PaddingChoice(R.string.config_padding_tight, WidgetPadding.TIGHT, face, appearance, onChange)
+        PaddingChoice(R.string.config_padding_normal, WidgetPadding.NORMAL, face, appearance, onChange)
+        PaddingChoice(R.string.config_padding_roomy, WidgetPadding.ROOMY, face, appearance, onChange)
+    }
+    Hint(stringResource(R.string.config_inner_padding_note))
 
     Section(stringResource(R.string.config_text_size))
     val requested = appearance.textScaleFor(face)
@@ -701,12 +700,13 @@ private fun BackgroundChoice(
 private fun PaddingChoice(
     label: Int,
     value: WidgetPadding,
+    face: WidgetFace,
     appearance: WidgetAppearance,
     onChange: ((WidgetAppearance) -> WidgetAppearance) -> Unit,
 ) {
     FilterChip(
-        selected = appearance.padding == value,
-        onClick = { onChange { it.copy(padding = value) } },
+        selected = appearance.paddingFor(face) == value,
+        onClick = { onChange { it.mapFace(face) { s -> s.copy(padding = value) } } },
         label = { Text(stringResource(label)) },
     )
 }

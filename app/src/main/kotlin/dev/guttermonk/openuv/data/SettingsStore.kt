@@ -102,7 +102,6 @@ class SettingsStore(private val context: Context) {
                 // Absent means "leave the corners to the launcher", which is both the
                 // default and what choosing it again writes — by removing the key.
                 cornerRadius = prefs[CORNER_RADIUS],
-                padding = WidgetPadding.fromSlug(prefs[PADDING]) ?: WidgetPadding.NORMAL,
             ),
             fixedLocation = location,
             followDeviceLocation = prefs[FOLLOW_LOCATION] ?: false,
@@ -137,6 +136,12 @@ class SettingsStore(private val context: Context) {
             textScale = prefs[scaleKey(face)]
                 ?: prefs[LEGACY_TEXT_SCALE]
                 ?: WidgetAppearance.DEFAULT_TEXT_SCALE,
+            // The global key is what 0.6.0 wrote, before this followed text size in being
+            // settled per face. Read as a seed for all three, so anyone who set it there
+            // keeps what they chose.
+            padding = WidgetPadding.fromSlug(prefs[paddingKey(face)])
+                ?: WidgetPadding.fromSlug(prefs[LEGACY_PADDING])
+                ?: WidgetPadding.NORMAL,
         )
     }
 
@@ -197,7 +202,6 @@ class SettingsStore(private val context: Context) {
             prefs[BACKGROUND] = appearance.background.slug
             prefs[OPACITY] = appearance.opacity
             prefs[TEXT_TONE] = appearance.textTone.slug
-            prefs[PADDING] = appearance.padding.slug
             prefs[INSET_X] = appearance.insetX
             prefs[INSET_Y] = appearance.insetY
             prefs[OFFSET_Y] = appearance.offsetY
@@ -212,6 +216,7 @@ class SettingsStore(private val context: Context) {
             WidgetFace.entries.forEach { face ->
                 val rows = appearance.rowsFor(face)
                 prefs[scaleKey(face)] = appearance.settings(face).textScale
+                prefs[paddingKey(face)] = appearance.settings(face).padding.slug
                 prefs[orderKey(face)] = rows.ordered().joinToString(",") { it.slug }
                 WidgetRows.Row.OPTIONAL.forEach { row ->
                     prefs[rowKey(face, row)] = rows.shows(row)
@@ -244,6 +249,8 @@ class SettingsStore(private val context: Context) {
         fun scaleKey(face: WidgetFace) = floatPreferencesKey("text_scale_${face.slug}")
 
         fun orderKey(face: WidgetFace) = stringPreferencesKey("row_order_${face.slug}")
+
+        fun paddingKey(face: WidgetFace) = stringPreferencesKey("content_padding_${face.slug}")
 
         /**
          * Appearance settings written by 0.2.0 through 0.2.3, which stored the enum
@@ -280,7 +287,8 @@ class SettingsStore(private val context: Context) {
         val INSET_Y = floatPreferencesKey("background_inset_y")
         val OFFSET_Y = floatPreferencesKey("background_offset_y")
         val CORNER_RADIUS = floatPreferencesKey("corner_radius")
-        val PADDING = stringPreferencesKey("content_padding")
+        /** Inner padding as 0.6.0 stored it: one setting shared by all three widgets. */
+        val LEGACY_PADDING = stringPreferencesKey("content_padding")
         /**
          * Rows and text size as 0.3.x stored them: one set shared by all three widgets.
          * Read only, to seed a face that has nothing of its own — see [decodeFace].

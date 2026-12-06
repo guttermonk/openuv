@@ -102,7 +102,7 @@
     <string name="config_padding_tight">Tight</string>
     <string name="config_padding_normal">Normal</string>
     <string name="config_padding_roomy">Roomy</string>
-    <string name="config_inner_padding_note">Room between the background and the text, which competes with the text for the same height. On the compact widget it accounts for about a fifth of what the face needs, so tightening it is a way to buy back text size.</string>
+    <string name="config_inner_padding_note">Room between this widget\'s background and its text, which competes with the text for the same height. On the compact widget it is about a fifth of what the face needs, so tightening it buys text size back.</string>
 
     <string name="config_corner_radius">Corner radius</string>
     <string name="config_corner_system">Follow launcher</string>

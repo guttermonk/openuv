@@ -106,8 +106,22 @@ class FaceGeometryTest {
         assertEquals(8f, FaceGeometry.containerPaddingDp(WidgetFace.COMPACT))
         assertEquals(3f, FaceGeometry.containerPaddingDp(WidgetFace.MINI))
 
-        assertEquals(WidgetPadding.NORMAL, WidgetAppearance().padding)
+        WidgetFace.entries.forEach { face ->
+            assertEquals(WidgetPadding.NORMAL, WidgetAppearance().paddingFor(face), "$face")
+        }
         assertEquals(1f, WidgetPadding.NORMAL.factor)
+    }
+
+    @Test
+    fun `padding is settled per face, like text size and rows`() {
+        // All three compete for the same height, and that height differs by a factor of
+        // four between the 1x1 and the 4x2, so one shared setting could not serve them.
+        val tightened = WidgetAppearance()
+            .mapFace(WidgetFace.COMPACT) { it.copy(padding = WidgetPadding.NONE) }
+
+        assertEquals(WidgetPadding.NONE, tightened.paddingFor(WidgetFace.COMPACT))
+        assertEquals(WidgetPadding.NORMAL, tightened.paddingFor(WidgetFace.LARGE))
+        assertEquals(WidgetPadding.NORMAL, tightened.paddingFor(WidgetFace.MINI))
     }
 
     @Test

@@ -338,10 +338,18 @@ enum class WidgetFace(
  */
 private val ALL_OPTIONAL: Set<WidgetRows.Row> = WidgetRows.Row.OPTIONAL.toSet()
 
-/** What one face draws and how large. Both are per face; colours are not. */
+/**
+ * What one face draws, how large, and how much room it leaves around it.
+ *
+ * All three are per face because all three compete for the same height, which differs by a
+ * factor of four between the 1x1 and the 4x2. Colours do not compete for anything and stay
+ * global.
+ */
 data class FaceSettings(
     val rows: WidgetRows,
     val textScale: Float = WidgetAppearance.DEFAULT_TEXT_SCALE,
+    /** Room between the background and the text. Trades directly against [textScale]. */
+    val padding: WidgetPadding = WidgetPadding.NORMAL,
 ) {
     companion object {
         fun defaults(face: WidgetFace): FaceSettings = FaceSettings(face.defaults)
@@ -396,8 +404,6 @@ data class WidgetAppearance(
      * side effect of the setting appearing.
      */
     val cornerRadius: Float? = null,
-    /** Room between the background and the text. Competes with the text for height. */
-    val padding: WidgetPadding = WidgetPadding.NORMAL,
 ) {
     fun settings(face: WidgetFace): FaceSettings = when (face) {
         WidgetFace.LARGE -> large
@@ -410,6 +416,8 @@ data class WidgetAppearance(
 
     fun textScaleFor(face: WidgetFace): Float =
         settings(face).textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+
+    fun paddingFor(face: WidgetFace): WidgetPadding = settings(face).padding
 
     /** Changes one face, normalising whatever comes back so no illegal set can be stored. */
     fun mapFace(
