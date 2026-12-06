@@ -58,6 +58,18 @@ internal data class FaceStyle(
             WidgetRows.Row.PEAK_AVERAGE to 12f,
         )
 
+        /**
+         * The large face. Band shares the number's row and peak/average share the window
+         * line, so neither adds height of its own.
+         */
+        private val FULL_LINES = mapOf(
+            WidgetRows.Row.NUMBER to 68f,
+            WidgetRows.Row.ADVICE to 16f,
+            WidgetRows.Row.WINDOW to 19f,
+            WidgetRows.Row.TOMORROW to 16f,
+            WidgetRows.Row.FOOTER to 13f,
+        )
+
         private val COMPACT_LINES = mapOf(
             WidgetRows.Row.BAND to 13f,
             WidgetRows.Row.WINDOW to 18f,
@@ -69,12 +81,25 @@ internal data class FaceStyle(
          * What a face's visible rows occupy at 100%, in dp. Turning a row off therefore
          * buys room for the rest rather than just leaving a gap.
          */
-        fun miniContentDp(rows: WidgetRows): Float = rows.contentDp(MINI_LINES) + MINI_PADDING
+        /**
+         * @param fontScale the device's own text-size setting. `sp` is multiplied by it
+         *   before anything here applies, so leaving it out made every estimate too small
+         *   on a phone whose system font is already enlarged.
+         */
+        fun miniContentDp(rows: WidgetRows, fontScale: Float): Float =
+            (rows.contentDp(MINI_LINES) + MINI_PADDING) * fontScale
 
-        fun compactContentDp(rows: WidgetRows): Float = rows.contentDp(COMPACT_LINES) + COMPACT_PADDING
+        fun compactContentDp(rows: WidgetRows, fontScale: Float): Float =
+            (rows.contentDp(COMPACT_LINES) + COMPACT_PADDING) * fontScale
+
+        fun fullContentDp(rows: WidgetRows, fontScale: Float): Float =
+            (rows.contentDp(FULL_LINES) + FULL_PADDING) * fontScale
 
         private const val MINI_PADDING: Float = 6f
         private const val COMPACT_PADDING: Float = 16f
+
+        /** Padding plus the three fixed spacers between the large face's blocks. */
+        private const val FULL_PADDING: Float = 36f
 
         /**
          * @param fitLimit the largest scale this face has room for, from

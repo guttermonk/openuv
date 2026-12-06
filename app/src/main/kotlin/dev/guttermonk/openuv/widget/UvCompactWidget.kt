@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.glance.GlanceId
+import androidx.glance.LocalContext
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
@@ -46,7 +47,10 @@ class UvCompactWidget : GlanceAppWidget() {
                 fitLimit = WidgetAppearance.fitScale(
                     requested = snapshot.appearance.effectiveTextScale,
                     available = LocalSize.current.height.value,
-                    neededAtUnitScale = FaceStyle.compactContentDp(snapshot.appearance.rows),
+                    neededAtUnitScale = FaceStyle.compactContentDp(
+                        snapshot.appearance.rows,
+                        LocalContext.current.resources.configuration.fontScale,
+                    ),
                 ),
             )
         }

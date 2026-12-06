@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -35,6 +34,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import dev.guttermonk.openuv.R
 import dev.guttermonk.openuv.UvGraph
+import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.WidgetSnapshot
 import dev.guttermonk.openuv.config.ConfigActivity
 import dev.guttermonk.openuv.core.Staleness
@@ -51,7 +51,10 @@ import java.util.Locale
  */
 class UvWidget : GlanceAppWidget() {
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(WIDE, MEDIUM, NARROW))
+    // Exact rather than Responsive. Responsive reports the matched *bucket* size, which is
+    // no use for deciding whether the content fits the cell it actually got — and this is
+    // the tallest face, so it is the one that overflows first.
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val graph = UvGraph.from(context)
@@ -66,11 +69,6 @@ class UvWidget : GlanceAppWidget() {
         }
     }
 
-    private companion object {
-        val WIDE = DpSize(250.dp, 110.dp)
-        val MEDIUM = DpSize(180.dp, 110.dp)
-        val NARROW = DpSize(110.dp, 40.dp)
-    }
 }
 
 class UvWidgetReceiver : GlanceAppWidgetReceiver() {
@@ -88,8 +86,25 @@ class UvWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun Face(snapshot: WidgetSnapshot) =
-    UvFace(snapshot, compact = LocalSize.current.height < 80.dp)
+private fun Face(snapshot: WidgetSnapshot) {
+    val compact = LocalSize.current.height < 80.dp
+    val rows = snapshot.appearance.rows
+    val fontScale = LocalContext.current.resources.configuration.fontScale
+
+    UvFace(
+        snapshot,
+        compact = compact,
+        fitLimit = WidgetAppearance.fitScale(
+            requested = snapshot.appearance.effectiveTextScale,
+            available = LocalSize.current.height.value,
+            neededAtUnitScale = if (compact) {
+                FaceStyle.compactContentDp(rows, fontScale)
+            } else {
+                FaceStyle.fullContentDp(rows, fontScale)
+            },
+        ),
+    )
+}
 
 /**
  * The shared chrome: background, tap target, and the choice of face.

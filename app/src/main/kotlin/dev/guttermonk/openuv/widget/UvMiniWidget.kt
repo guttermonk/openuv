@@ -95,7 +95,10 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
         fitLimit = WidgetAppearance.fitScale(
             requested = snapshot.appearance.effectiveTextScale,
             available = LocalSize.current.height.value,
-            neededAtUnitScale = FaceStyle.miniContentDp(snapshot.appearance.rows),
+            neededAtUnitScale = FaceStyle.miniContentDp(
+                snapshot.appearance.rows,
+                LocalContext.current.resources.configuration.fontScale,
+            ),
         ),
     )
     Box(
