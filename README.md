@@ -1,0 +1,101 @@
+# uvwidget
+
+An Android home-screen widget showing the UV index in large numbers, alongside the start
+and stop times of the day's danger window and that window's peak and average.
+
+Three key-free upstreams are supported so a dead primary can be failed over to a fallback
+of your choosing. No API keys, no accounts, no secrets in the repo.
+
+## Status
+
+| Step | State |
+| --- | --- |
+| 0. Nix dev shells | done |
+| 1. Domain models + danger-window math | done |
+| 2. Three source adapters + fixture tests | done |
+| 3. Fallback chain + cache | next |
+| 4. Glance widget (4×2 → 2×1) and 1×1 minimal | |
+| 5. Config activity | |
+| 6. Adaptive refresh scheduling | |
+
+## Building
+
+```sh
+nix develop            # JDK 17 + Gradle + Android SDK
+nix develop .#core     # JDK 17 + Gradle only — enough for the tests below
+```
+
+All forecast logic lives in `:core` as plain Kotlin/JVM, so it tests without an Android
+SDK, an emulator, or a device:
+
+```sh
+nix develop .#core --command gradle :core:test
+```
+
+`:app` is included in the build only when an Android SDK is visible. The Android Gradle
+Plugin fails at configuration time without one, which would otherwise take `:core:test`
+down with it.
+
+## Sources
+
+| Source | UV field | Series starts at | Notes |
+| --- | --- | --- | --- |
+| [Open-Meteo](https://open-meteo.com) | `uv_index` (cloud-adjusted) + clear-sky | **local midnight** | Preferred. Reports the location's own timezone. No headers required. |
+| [currentuvindex.com](https://currentuvindex.com) | `uvi` | request time, with ~14h of `history` | History is merged to recover the morning. UTC only. |
+| [MET Norway](https://api.met.no) | `ultraviolet_index_clear_sky` | **request time, no history** | Clear-sky only. Requires an identifying `User-Agent`. `complete`, not `compact`. |
+
+Two things to know before relying on the fallback:
+
+**The sources disagree.** Captured within minutes of each other for the same coordinates at
+14:00 Sydney time, they read 9.15, 11.3 and 10.6. Open-Meteo forecast that day cloud-free —
+its adjusted and clear-sky series are identical — so the spread is model disagreement, not
+cloud handling. It straddles the 11.0 boundary, so failing over can repaint the widget from
+*Very high* to *Extreme*. The widget always names the source it drew from.
+
+**met.no cannot see the morning.** Its series begins at the request time and there is no
+history endpoint, so an afternoon refresh genuinely cannot know when the window opened.
+`DangerWindow.startClipped` reports this and the widget shows `≤ 14:00` rather than
+asserting a start time it cannot support.
+
+### Re-capturing the test fixtures
+
+Parser tests run against real JSON so that upstream schema drift fails a test instead of
+silently blanking the widget. To refresh them:
+
+```sh
+cd core/src/test/resources/fixtures
+
+curl -s "https://api.open-meteo.com/v1/forecast?latitude=-33.87&longitude=151.21\
+&hourly=uv_index,uv_index_clear_sky&timezone=auto&forecast_days=3" -o open-meteo-sydney.json
+
+curl -s "https://api.open-meteo.com/v1/forecast?latitude=39.74&longitude=-104.99\
+&hourly=uv_index,uv_index_clear_sky&timezone=auto&forecast_days=3" -o open-meteo-denver-winter.json
+
+curl -s "https://currentuvindex.com/api/v1/uvi?latitude=-33.87&longitude=151.21" \
+  -o currentuvindex-sydney.json
+
+curl -s -H "User-Agent: uvwidget/0.1 you@example.com" \
+  "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=-33.87&lon=151.21" \
+  -o met-no-sydney.json
+```
+
+The window assertions are tied to the captured values, so re-capturing means re-deriving
+them. `Fixtures.capturedAt` records the instant the current set was taken.
+
+## Danger window
+
+The window is the **envelope** between the first and last time UV meets the threshold
+(default 3.0, WHO's "Moderate" boundary), not the longest contiguous run above it: midday
+cloud can push UV below 3 for an hour without making that hour safe to spend uncovered.
+
+- Crossings are linearly interpolated between samples, so an hourly grid yields `08:34`.
+- The peak is refined by a parabola through the maximum sample and its neighbours, since an
+  hourly grid can miss solar noon by up to 30 minutes. Suppressed when the neighbours are
+  unevenly spaced, as met.no's series becomes after about three days.
+- The average is time-weighted (trapezoidal), not the mean of the samples, because cadence
+  is not uniform across sources.
+- Days are sliced midnight-to-next-midnight, not start + 24h: a spring-forward local day is
+  23 hours long and a fall-back one is 25.
+- The 1×1 widget's hour-rounded view rounds **outward**. Reporting that protection ends at
+  15:00 when it really ends at 15:18 causes a burn; reporting 16:00 costs a little
+  unnecessary sunscreen.

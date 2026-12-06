@@ -96,8 +96,21 @@ data class DangerWindow(
     val peakAt: ZonedDateTime,
     val average: Double,
     val threshold: Double,
+    val startClipped: Boolean = false,
+    val endClipped: Boolean = false,
 ) {
     val band: UvBand get() = UvBand.of(peak)
+
+    /**
+     * True when the forecast ran out of data before the window's real edge, so [start] or
+     * [end] is a floor rather than a crossing.
+     *
+     * This is met.no's weakness made visible: its series begins at the request time, so an
+     * afternoon refresh genuinely cannot know when the window opened. The widget shows
+     * "≤ 14:00" in that case instead of asserting a start it cannot support. Not to be
+     * confused with a window bounded by midnight, which is a real edge and not clipped.
+     */
+    val bounded: Boolean get() = !startClipped && !endClipped
 
     /**
      * Start hour for the 1x1 widget, rounded **down**.

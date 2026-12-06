@@ -52,16 +52,23 @@ object DangerWindows {
         val lastIdx = aboveThreshold.last()
 
         // When the series already starts (or still ends) above the threshold there is no
-        // crossing to interpolate — the window is clipped by the day boundary itself.
-        val startsClipped = firstIdx == 0
-        val endsClipped = lastIdx == series.lastIndex
+        // crossing to interpolate; the window is bounded by the extent of the data.
+        val startsAbove = firstIdx == 0
+        val endsAbove = lastIdx == series.lastIndex
 
         val startAt =
-            if (startsClipped) series[0].time
+            if (startsAbove) series[0].time
             else crossingTime(series[firstIdx - 1], series[firstIdx], threshold)
         val endAt =
-            if (endsClipped) series[lastIdx].time
+            if (endsAbove) series[lastIdx].time
             else crossingTime(series[lastIdx], series[lastIdx + 1], threshold)
+
+        // Being bounded by the data is only a *clipped* edge when the data stops short of
+        // the day itself. A series that starts at local midnight already above the
+        // threshold — arctic midsummer — has a real edge there, not a missing one. A series
+        // that starts at 14:00, as met.no's does, is hiding the morning.
+        val startClipped = startsAbove && series.first().time > dayStart
+        val endClipped = endsAbove && series.last().time < dayEnd
 
         val (peak, peakAt) = refinePeak(series)
         val average = timeWeightedMean(
@@ -71,8 +78,8 @@ object DangerWindows {
                 lastIdx = lastIdx,
                 startAt = startAt,
                 endAt = endAt,
-                startUv = if (startsClipped) series[0].uv else threshold,
-                endUv = if (endsClipped) series[lastIdx].uv else threshold,
+                startUv = if (startsAbove) series[0].uv else threshold,
+                endUv = if (endsAbove) series[lastIdx].uv else threshold,
             ),
         ) ?: peak
 
@@ -85,6 +92,8 @@ object DangerWindows {
             peakAt = peakAt.coerceIn(startAt, endAt).atZone(zone),
             average = average,
             threshold = threshold,
+            startClipped = startClipped,
+            endClipped = endClipped,
         )
     }
 
