@@ -88,6 +88,8 @@
     <string name="config_inset_x">Side margins &#8212; %1$s dp</string>
     <string name="config_inset_y">Top and bottom margins &#8212; %1$s dp</string>
     <string name="config_inset_y_note">A shorter background leaves less room for text, so the widget may draw smaller type to fit.</string>
+    <!-- %1$s is a widget name, %2$s a whole number of dp. -->
+    <string name="config_inset_y_limited">The %1$s widget has only %2$s dp to give here and will use that, since shrinking its text any further would make it unreadable. Hide a row or lower its text size to free more.</string>
 
     <string name="config_offset_y">Vertical position</string>
     <!-- %1$s is a signed whole number of dp; negative moves the widget up. -->

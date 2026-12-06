@@ -37,6 +37,88 @@ class FaceGeometryTest {
     }
 
     @Test
+    fun `a margin never clips the content, at any size`() {
+        // The bug this test exists for: a 20dp margin top and bottom on the 1x1 took 40dp
+        // off a 90dp budget, leaving 50 for content that needs 60 at the smallest type it
+        // will draw. Text shrinking alone cannot absorb a margin past that point, so the
+        // margin has to give the remainder back.
+        WidgetFace.entries.forEach { face ->
+            val budget = FaceGeometry.budgetDp.getValue(face)
+            if (budget.isInfinite()) return@forEach
+
+            legalRowSets(face).forEach { rows ->
+                SCALES.forEach { requested ->
+                    (0..2 * WidgetAppearance.MAX_INSET.toInt() step 2).forEach { padding ->
+                        val resolved = FaceGeometry.layout(
+                            face = face,
+                            rows = rows,
+                            requested = requested,
+                            verticalPaddingDp = padding.toFloat(),
+                        )
+                        val used = FaceGeometry.contentDp(face, rows) * resolved.scale +
+                            resolved.verticalPadding
+
+                        assertTrue(
+                            used <= budget + TOLERANCE,
+                            "$face at $requested with ${padding}dp margin uses $used of $budget",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the text gives way before the margin does`() {
+        // Order matters: a margin is set for a reason — matching the icons beside it — so
+        // it is honoured as far as the text can be shrunk, and only yields after that.
+        val face = WidgetFace.MINI
+        val rows = face.defaults
+
+        // 20 of the budget's 90, against content needing 75 at full size: past the 15 of
+        // slack there is, so the type shrinks, but nowhere near the floor.
+        val modest = FaceGeometry.layout(face, rows, 1f, verticalPaddingDp = 20f)
+        assertEquals(20f, modest.verticalPadding, "a margin this size costs only type")
+        assertTrue(modest.scale < 1f, "and it did cost type, drew ${modest.scale}")
+        assertTrue(modest.scale > WidgetAppearance.MIN_TEXT_SCALE, "but not all of it")
+
+        val excessive = FaceGeometry.layout(face, rows, 1f, verticalPaddingDp = 40f)
+        assertEquals(
+            WidgetAppearance.MIN_TEXT_SCALE,
+            excessive.scale,
+            "type should bottom out first",
+        )
+        assertTrue(
+            excessive.verticalPadding < 40f,
+            "then the margin yields, kept ${excessive.verticalPadding}",
+        )
+    }
+
+    @Test
+    fun `the reported margin limit is the largest that actually fits`() {
+        // What the settings screen quotes. It has to be reachable, not merely close.
+        WidgetFace.entries.forEach { face ->
+            val budget = FaceGeometry.budgetDp.getValue(face)
+            if (budget.isInfinite()) return@forEach
+
+            val limit = FaceGeometry.maxVerticalPadding(face, face.defaults, 1f)
+            val atLimit = FaceGeometry.layout(
+                face = face,
+                rows = face.defaults,
+                requested = 1f,
+                verticalPaddingDp = limit,
+            )
+
+            assertEquals(limit, atLimit.verticalPadding, absoluteTolerance = TOLERANCE)
+            assertTrue(
+                FaceGeometry.contentDp(face, face.defaults) * atLimit.scale + limit
+                    <= budget + TOLERANCE,
+                "$face claims $limit but does not fit at it",
+            )
+        }
+    }
+
+    @Test
     fun `an uncapped face is legible only at the floor, which is what the cap buys back`() {
         // The negative control, and not the one expected: six rows on the compact face do
         // not overflow. They fit, at 80%, which puts its smallest line at 8sp on a 2x1.

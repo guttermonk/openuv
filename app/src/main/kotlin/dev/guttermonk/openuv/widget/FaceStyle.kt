@@ -84,6 +84,23 @@ internal data class FaceStyle(
         )
 
         /**
+         * The largest top-and-bottom margin this face can take without clipping, in dp.
+         *
+         * Shared with the settings screen, which has one margin slider covering three
+         * widgets of very different height — the 1x1 runs out of room long before the 4x2.
+         */
+        fun maxVerticalPadding(
+            appearance: WidgetAppearance,
+            face: WidgetFace,
+            fontScale: Float,
+        ): Float = FaceGeometry.maxVerticalPadding(
+            face = face,
+            rows = appearance.rowsFor(face),
+            requested = appearance.textScaleFor(face),
+            fontScale = fontScale,
+        )
+
+        /**
          * @param availableDp see [drawnScale].
          * @param fontScale the device's system text scale.
          */
@@ -99,7 +116,26 @@ internal data class FaceStyle(
             // Shrink to fit rather than drop a row the user explicitly asked for. Dropping
             // is what the cap is for, and it happens in the settings screen where it is
             // visible, not here where it would look like the setting had been ignored.
-            val scale = drawnScale(appearance, face, fontScale, availableDp)
+            //
+            // The margin is settled here too: text shrinking stops at a floor, so a margin
+            // past what that floor leaves has to give some back or the content is clipped.
+            val layout = FaceGeometry.layout(
+                face = face,
+                rows = rows,
+                requested = appearance.textScaleFor(face),
+                fontScale = fontScale,
+                availableDp = availableDp,
+                verticalPaddingDp = appearance.verticalPadding,
+            )
+            val scale = layout.scale
+
+            // Scaled in proportion so a clamped margin keeps whatever offset was asked for
+            // rather than snapping back to centred.
+            val keep = if (appearance.verticalPadding > 0f) {
+                layout.verticalPadding / appearance.verticalPadding
+            } else {
+                1f
+            }
 
             val surface = when (appearance.background) {
                 // Transparent still has to be a colour: Glance needs something to set, and
@@ -130,8 +166,8 @@ internal data class FaceStyle(
                 muted = text(UvColors.LIGHT_MUTED, UvColors.DARK_MUTED),
                 warning = text(UvColors.LIGHT_WARNING, UvColors.DARK_WARNING),
                 insetX = appearance.effectiveInsetX.dp,
-                insetTop = appearance.insetTop.dp,
-                insetBottom = appearance.insetBottom.dp,
+                insetTop = (appearance.insetTop * keep).dp,
+                insetBottom = (appearance.insetBottom * keep).dp,
                 cornerRadius = appearance.effectiveCornerRadius?.dp,
                 scale = scale,
                 rows = rows,

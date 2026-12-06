@@ -116,15 +116,70 @@ object FaceGeometry {
         fontScale: Float = 1f,
         availableDp: Float = Float.POSITIVE_INFINITY,
         verticalPaddingDp: Float = 0f,
-    ): Float = WidgetAppearance.fitScale(
+    ): Float = layout(face, rows, requested, fontScale, availableDp, verticalPaddingDp).scale
+
+    /**
+     * What a face will actually draw at: a text scale, and the margin it can afford.
+     *
+     * The two have to be settled together. Shrinking text stops at
+     * [WidgetAppearance.MIN_TEXT_SCALE], so a margin large enough to push the content past
+     * that point cannot be absorbed by the text alone — and the content being clipped is
+     * the one outcome that is never acceptable. The margin yields the remainder.
+     *
+     * The order matters and is deliberate: the text gives way first, because a margin is
+     * set for a reason — matching the icons beside it — and should be honoured as far as it
+     * can be. Only once the text has shrunk as far as it may does the margin give back what
+     * is left over.
+     */
+    fun layout(
+        face: WidgetFace,
+        rows: WidgetRows,
+        requested: Float,
+        fontScale: Float = 1f,
+        availableDp: Float = Float.POSITIVE_INFINITY,
+        verticalPaddingDp: Float = 0f,
+    ): FaceLayout {
+        val cell = minOf(budgetDp.getValue(face), availableDp)
+        val atUnitScale = contentDp(face, rows, fontScale)
+
+        val scale = WidgetAppearance.fitScale(
+            requested = requested,
+            // Floored above zero rather than at it: fitScale reads a non-positive height as
+            // "this caller cannot measure itself" and hands back the requested scale, which
+            // for a face inset to nothing is the one answer that would certainly be wrong.
+            available = (cell - verticalPaddingDp).coerceAtLeast(MIN_AVAILABLE_DP),
+            neededAtUnitScale = atUnitScale,
+        )
+
+        return FaceLayout(
+            scale = scale,
+            verticalPadding = minOf(
+                verticalPaddingDp,
+                (cell - atUnitScale * scale).coerceAtLeast(0f),
+            ),
+        )
+    }
+
+    /**
+     * The largest margin a face can take before it would have to clip, in dp, counting top
+     * and bottom together. What [layout] clamps to, exposed so the settings screen can say
+     * what a widget will really use.
+     */
+    fun maxVerticalPadding(
+        face: WidgetFace,
+        rows: WidgetRows,
+        requested: Float,
+        fontScale: Float = 1f,
+    ): Float = layout(
+        face = face,
+        rows = rows,
         requested = requested,
-        // Floored above zero rather than at it: fitScale reads a non-positive height as
-        // "this caller cannot measure itself" and hands back the requested scale, which
-        // for a face inset to nothing is the one answer that would certainly be wrong.
-        available = (minOf(budgetDp.getValue(face), availableDp) - verticalPaddingDp)
-            .coerceAtLeast(MIN_AVAILABLE_DP),
-        neededAtUnitScale = contentDp(face, rows, fontScale),
-    )
+        fontScale = fontScale,
+        verticalPaddingDp = Float.MAX_VALUE,
+    ).verticalPadding
 
     private const val MIN_AVAILABLE_DP = 1f
 }
+
+/** A face's resolved vertical arithmetic: how large its text is, and how much margin fits. */
+data class FaceLayout(val scale: Float, val verticalPadding: Float)

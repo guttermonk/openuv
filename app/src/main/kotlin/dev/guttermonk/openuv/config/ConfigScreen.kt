@@ -260,6 +260,26 @@ private fun AppearanceTab(
         Hint(stringResource(R.string.config_inset_y_note))
     }
 
+    // A margin is one setting across three widgets with very different room, so the 1x1
+    // runs out of it long before the 4x2 does. Named here rather than left to be found by
+    // spotting a clipped line on the home screen.
+    val fontScale = LocalConfiguration.current.fontScale
+    val tightest = WidgetFace.entries.minByOrNull {
+        FaceStyle.maxVerticalPadding(appearance, it, fontScale)
+    }
+    if (tightest != null) {
+        val allowed = FaceStyle.maxVerticalPadding(appearance, tightest, fontScale)
+        if (allowed < appearance.verticalPadding - 1f) {
+            Hint(
+                stringResource(
+                    R.string.config_inset_y_limited,
+                    stringResource(faceLabel(tightest)),
+                    String.format(locale, "%.0f", allowed / 2f),
+                ),
+            )
+        }
+    }
+
     // Separate from the margins above, which can only shrink the background about its own
     // centre. Moving it is a different question and needs its own answer.
     Section(stringResource(R.string.config_offset_y))
