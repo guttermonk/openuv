@@ -209,11 +209,14 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
         }
     }
 
-    // All the slack goes immediately above whichever of tomorrow and the footer comes
-    // first, which bottom-anchors the pair and keeps the two days from running together.
+    // Spare height is split in two: half above whichever of tomorrow and the footer comes
+    // first, half below everything. The upper half keeps the two days from running
+    // together, which is what the gap is for; sending all of it there instead welded the
+    // forecast to the bottom edge, so the gap grew to swallow every dp the text gave up
+    // and a smaller text size opened a chasm mid-face.
     //
     // Unless one of them was dragged to the top, in which case there is no trailing block
-    // to anchor and the slack belongs at the end — putting it first would push the whole
+    // to separate and all of it belongs at the end — putting it first would push the whole
     // face to the bottom of the cell, which is not what reordering a row should do.
     val slackAt = blocks
         .indexOfFirst { it == WidgetRows.Row.TOMORROW || it == WidgetRows.Row.FOOTER }
@@ -296,7 +299,9 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
             }
         }
 
-        if (slackAt < 0) Spacer(GlanceModifier.defaultWeight())
+        // The second half. Two weighted spacers share what is left equally, so the gap
+        // above the forecast grows at half the rate the face's spare height does.
+        Spacer(GlanceModifier.defaultWeight())
     }
 }
 
