@@ -6,23 +6,8 @@ and stop times of the day's danger window and that window's peak and average.
 Three key-free upstreams are supported so a dead primary can be failed over to a fallback
 of your choosing. No API keys, no accounts, no secrets in the repo.
 
-## Status
-
-| Step | State |
-| --- | --- |
-| 0. Nix dev shells | done |
-| 1. Domain models + danger-window math | done |
-| 2. Three source adapters + fixture tests | done |
-| 3. Fallback chain + cache | done |
-| 4. Glance widget (4×2 → 2×1) and 1×1 minimal | done — builds, not yet run on a device |
-| 5. Config activity | done — builds, not yet run on a device |
-| 6. Adaptive refresh scheduling | done — builds, not yet run on a device |
-
-Everything in the original plan is implemented. **None of it has run on a device yet**, so
-nothing below is a claim about observed behaviour — only about what the code does and what
-the tests cover. Sideloading `app/build/outputs/apk/debug/app-debug.apk` is the next real
-step; the 1×1's third line and the pre-31 widget placement flow are the two things most
-worth checking first.
+Three widget sizes: a 4×2 showing today's window, peak, average and WHO protection advice
+with tomorrow below it; a 2×1 and a 1×1 showing today alone.
 
 ## Building
 

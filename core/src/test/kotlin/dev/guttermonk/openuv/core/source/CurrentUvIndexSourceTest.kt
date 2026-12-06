@@ -61,8 +61,8 @@ class CurrentUvIndexSourceTest {
             window.end.toLocalTime().truncatedTo(ChronoUnit.SECONDS),
         )
 
-        assertEquals(12.411, window.peak, 0.01)
-        assertEquals(LocalTime.of(12, 53, 20), window.peakAt.toLocalTime())
+        assertEquals(12.4, window.peak, 1e-9)
+        assertEquals(LocalTime.of(13, 0), window.peakAt.toLocalTime())
         assertEquals(8.469, window.average, 0.01)
         assertEquals(8, window.compactStartHour)
         assertEquals(18, window.compactEndHour)

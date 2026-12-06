@@ -69,10 +69,9 @@ class OpenMeteoSourceTest {
         // 17:00 reads 4.95 and 18:00 reads 2.95 — 97.5% along, landing exactly on 17:58:30.
         assertEquals(LocalTime.of(17, 58, 30), window.end.toLocalTime())
 
-        // Samples peak at 9.35 at 13:00; the parabola through 8.75/9.35/9.15 nudges the
-        // real maximum a quarter-hour later and slightly higher.
-        assertEquals(9.375, window.peak, 1e-6)
-        assertEquals(LocalTime.of(13, 15), window.peakAt.toLocalTime())
+        // The highest sample, reported as measured rather than interpolated higher.
+        assertEquals(9.35, window.peak, 1e-9)
+        assertEquals(LocalTime.of(13, 0), window.peakAt.toLocalTime())
 
         assertEquals(6.949, window.average, 0.01)
         assertEquals(8, window.compactStartHour)

@@ -7,6 +7,8 @@ import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
+
+
 /**
  * Derives the danger window from a normalised forecast.
  *
@@ -76,7 +78,7 @@ object DangerWindows {
         val startClipped = startsAbove && series.first().time > dayStart
         val endClipped = endsAbove && series.last().time < dayEnd
 
-        val (peak, peakAt) = refinePeak(series)
+        val (peak, peakAt) = maxSample(series)
         val average = timeWeightedMean(
             windowSeries(
                 series = series,
@@ -93,8 +95,8 @@ object DangerWindows {
             start = startAt.atZone(zone),
             end = endAt.atZone(zone),
             peak = peak,
-            // A refined peak can land a few minutes outside the window when the maximum
-            // sample is also the first or last one above the threshold.
+            // The maximum sample can sit a little outside the window when the window's
+            // edges are interpolated crossings rather than samples.
             peakAt = peakAt.coerceIn(startAt, endAt).atZone(zone),
             average = average,
             threshold = threshold,
@@ -107,9 +109,9 @@ object DangerWindows {
      * The highest UV reached on [date], whether or not it ever crosses the threshold.
      *
      * A day below the threshold has no window but still has a peak, and that number is the
-     * only thing distinguishing "barely worth a hat" from "nothing at all". Uses the same
-     * parabolic refinement as [compute], so on a day that does have a window this returns
-     * exactly the window's peak rather than a second, slightly different figure.
+     * only thing distinguishing "barely worth a hat" from "nothing at all". Reads the same
+     * maximum as [compute], so a day with a window reports one figure rather than two that
+     * disagree — and a peak that meets the threshold always has a window to go with it.
      *
      * `null` when the forecast holds no samples for that day at all.
      */
@@ -121,7 +123,7 @@ object DangerWindows {
             date.plusDays(1).atStartOfDay(zone).toInstant(),
         )
         if (series.isEmpty()) return null
-        return refinePeak(series).first
+        return maxSample(series).first
     }
 
     /**
@@ -228,40 +230,24 @@ object DangerWindows {
     }
 
     /**
-     * Peak UV, refined by fitting a parabola through the maximum sample and its neighbours.
+     * The highest sample in the series, and when it was taken.
      *
-     * An hourly grid can miss true solar noon by up to 30 minutes, which understates the
-     * peak — the number most worth getting right. The fit is skipped when the neighbours
-     * are unevenly spaced (MET Norway drops to a 6-hourly cadence after ~3 days) or when
-     * the three points are not concave, since then it would invent precision.
+     * Deliberately the measured maximum rather than an interpolated one. An earlier version
+     * fitted a parabola through the peak and its neighbours, on the grounds that an hourly
+     * grid can miss solar noon and understate the peak by a percent or two. The problem is
+     * that everything else here reads the curve linearly — threshold crossings, the window
+     * bounds, the trapezoid average — so a quadratic peak could sit above every value the
+     * rest of the code could see.
+     *
+     * The two models could then straddle a threshold. A shoulder like (0.0, 1.95, 1.90)
+     * fitted to 2.18, so the face reported "peak 2.2" while no sample reached a threshold
+     * of 2.0 and the same day was labelled safe. One curve model, one answer, is worth far
+     * more than two percent of accuracy on a figure shown to one decimal — particularly
+     * when the three sources disagree with each other by twenty.
      */
-    private fun refinePeak(series: List<UvPoint>): Pair<Double, Instant> {
-        val peakIdx = series.indices.maxByOrNull { series[it].uv } ?: return 0.0 to Instant.EPOCH
-        val peak = series[peakIdx]
-        if (peakIdx == 0 || peakIdx == series.lastIndex) return peak.uv to peak.time
-
-        val prev = series[peakIdx - 1]
-        val next = series[peakIdx + 1]
-
-        val leftSpan = Duration.between(prev.time, peak.time)
-        val rightSpan = Duration.between(peak.time, next.time)
-        if (leftSpan != rightSpan) return peak.uv to peak.time
-
-        // A strict local maximum is the precondition for fitting a parabola at all. On a
-        // plateau — two adjacent samples sharing the maximum — there is no single peak to
-        // refine, and the fit through (0.0, 2.1, 2.1) returns 2.36: height invented out of
-        // a flat top. Curvature alone does not catch that case.
-        if (prev.uv >= peak.uv || next.uv >= peak.uv) return peak.uv to peak.time
-
-        val curvature = prev.uv - 2.0 * peak.uv + next.uv
-        if (curvature >= -EPSILON) return peak.uv to peak.time
-
-        val offset = 0.5 * (prev.uv - next.uv) / curvature
-        if (abs(offset) > 0.5) return peak.uv to peak.time
-
-        val refined = peak.uv - 0.25 * (prev.uv - next.uv) * offset
-        val at = peak.time.plusNanos((leftSpan.toNanos() * offset).roundToLong())
-        return refined to at
+    private fun maxSample(series: List<UvPoint>): Pair<Double, Instant> {
+        val peak = series.maxByOrNull { it.uv } ?: return 0.0 to Instant.EPOCH
+        return peak.uv to peak.time
     }
 
     /**

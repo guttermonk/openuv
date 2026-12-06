@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  One geometry for all eight rays: centre (24,24), each ray a 3-wide bar running from
+  radius 15 to radius 22, around a disc of radius 10. Every inner end therefore clears the
+  disc by the same 5 units.
+
+  The diagonals were previously written by hand per quadrant, and the north-east and
+  south-east pair started 4 units closer in than their mirrors — near enough to touch the
+  disc while the others stood clear.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"
@@ -9,12 +18,13 @@
         android:fillColor="#F9A825"
         android:pathData="M24,14a10,10 0 1,0 0.1,0z" />
 
-    <group>
-        <path
-            android:fillColor="#F9A825"
-            android:pathData="M22.5,2h3v7h-3zM22.5,39h3v7h-3zM2,22.5h7v3H2zM39,22.5h7v3h-7z" />
-        <path
-            android:fillColor="#F9A825"
-            android:pathData="M8.3,6.2l2.1,-2.1l5,5l-2.1,2.1zM32.7,30.6l2.1,-2.1l5,5l-2.1,2.1zM6.2,39.7l5,-5l2.1,2.1l-5,5zM30.6,15.3l5,-5l2.1,2.1l-5,5z" />
-    </group>
+    <!-- N, S, W, E -->
+    <path
+        android:fillColor="#F9A825"
+        android:pathData="M22.5,2h3v7h-3zM22.5,39h3v7h-3zM2,22.5h7v3H2zM39,22.5h7v3h-7z" />
+
+    <!-- NE, NW, SE, SW. Each is the 45-degree equivalent of the bars above. -->
+    <path
+        android:fillColor="#F9A825"
+        android:pathData="M33.55,12.33L38.5,7.38L40.62,9.5L35.67,14.45ZM12.33,14.45L7.38,9.5L9.5,7.38L14.45,12.33ZM35.67,33.55L40.62,38.5L38.5,40.62L33.55,35.67ZM12.33,33.55L7.38,38.5L9.5,40.62L14.45,35.67Z" />
 </vector>

@@ -91,21 +91,51 @@ class DangerWindowsTest {
     }
 
     @Test
-    fun `hourly grid understating the peak is corrected by the parabolic fit`() {
-        // True solar noon falls between samples: 12:00 reads 7.0 but 13:00 reads 8.0,
-        // so the real maximum is later than 13:00 and higher than 8.0.
-        val forecast = hourly(
-            listOf(
-                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                1.0, 3.0, 5.0, 6.5, 7.0, 8.0, 7.6, 5.0, 2.0,
-                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-            ),
+    fun `the peak is the measured maximum and never more`() {
+        // Interpolating a higher peak than any sample puts it on a different curve from
+        // the window, which reads the samples linearly. The two could then straddle a
+        // threshold — the face reporting a peak above it beside "safe all day".
+        val curve = listOf(
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            1.0, 3.0, 5.0, 6.5, 7.0, 8.0, 7.6, 5.0, 2.0,
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         )
-        val window = assertNotNull(DangerWindows.compute(forecast, midsummer))
+        val window = assertNotNull(DangerWindows.compute(hourly(curve), midsummer))
 
-        assertTrue(window.peak > 8.0, "refined peak ${window.peak} should exceed the 8.0 sample")
-        assertTrue(window.peakAt.toLocalTime() > LocalTime.of(13, 0))
-        assertTrue(window.peakAt.toLocalTime() < LocalTime.of(13, 30))
+        assertEquals(8.0, window.peak, 1e-9)
+        assertEquals(LocalTime.of(13, 0), window.peakAt.toLocalTime())
+    }
+
+    @Test
+    fun `a peak reaching the threshold always comes with a window`() {
+        // The contract the widget depends on: "peak 2.2" and "safe all day" must never
+        // appear together. A fitted peak broke this for shoulders like (0.0, 1.95, 1.90),
+        // which interpolated to 2.18 while no sample reached a threshold of 2.0.
+        val shapes = listOf(
+            listOf(0.0, 1.95, 1.90),
+            listOf(0.0, 2.20, 0.10),
+            listOf(1.90, 1.95, 0.00),
+            listOf(0.0, 0.3, 1.1, 1.70, 1.95, 1.30, 0.6, 0.2),
+            listOf(2.1, 2.1, 2.1),
+            symmetricDay,
+        )
+
+        for (shape in shapes) {
+            val padded = shape + List((24 - shape.size).coerceAtLeast(0)) { 0.0 }
+            val forecast = hourly(padded.take(24))
+            val peak = assertNotNull(DangerWindows.dayPeak(forecast, midsummer))
+
+            // Step across thresholds either side of the peak.
+            for (step in 1..40) {
+                val threshold = step * 0.25
+                val window = DangerWindows.compute(forecast, midsummer, threshold)
+                if (peak >= threshold) {
+                    assertNotNull(window, "peak $peak >= $threshold but no window: $shape")
+                } else {
+                    assertNull(window, "peak $peak < $threshold but a window appeared: $shape")
+                }
+            }
+        }
     }
 
     @Test
