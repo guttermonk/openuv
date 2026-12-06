@@ -31,6 +31,7 @@ import dev.guttermonk.uvwidget.WidgetSnapshot
 import dev.guttermonk.uvwidget.config.ConfigActivity
 import dev.guttermonk.uvwidget.core.Staleness
 import dev.guttermonk.uvwidget.core.ui.WidgetModel
+import dev.guttermonk.uvwidget.work.RefreshScheduler
 
 /**
  * The single-cell face.
@@ -55,6 +56,18 @@ class UvMiniWidget : GlanceAppWidget() {
 
 class UvMiniWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = UvMiniWidget()
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        RefreshScheduler.onWidgetPresenceChanged(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        // Presence is judged across both providers, so removing every mini while a 4x2 is
+        // still placed must not stop the schedule.
+        RefreshScheduler.onWidgetPresenceChanged(context)
+    }
 }
 
 @Composable

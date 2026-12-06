@@ -16,10 +16,13 @@ of your choosing. No API keys, no accounts, no secrets in the repo.
 | 3. Fallback chain + cache | done |
 | 4. Glance widget (4×2 → 2×1) and 1×1 minimal | done — builds, not yet run on a device |
 | 5. Config activity | done — builds, not yet run on a device |
-| 6. Adaptive refresh scheduling | next |
+| 6. Adaptive refresh scheduling | done — builds, not yet run on a device |
 
-Refreshing is still only on tap and on whatever the launcher happens to trigger; step 6 adds
-the scheduled updates.
+Everything in the original plan is implemented. **None of it has run on a device yet**, so
+nothing below is a claim about observed behaviour — only about what the code does and what
+the tests cover. Sideloading `app/build/outputs/apk/debug/app-debug.apk` is the next real
+step; the 1×1's third line and the pre-31 widget placement flow are the two things most
+worth checking first.
 
 ## Building
 
@@ -130,8 +133,38 @@ there **only when a non-primary source served**. Normally it is absent, because 
 reading came from your first choice; it turns up exactly when the number came from somewhere
 that might read two UV points differently.
 
-`updatePeriodMillis` is `0` in both providers. Its floor is 30 minutes, it fires unreliably
-and carries no network guarantee — refreshing is step 6's job, plus tap.
+Refreshing is handled by the adaptive schedule described above, plus tap.
+
+## Refreshing
+
+The shape of the day does the scheduling, rather than a fixed interval:
+
+| When | Next wake |
+| --- | --- |
+| Inside the danger window | 30 minutes |
+| Before it opens | sleeps until 20 minutes before the start |
+| After it closes, or no window today | aims at the next day's window |
+| Nothing crossing the threshold in range | the ceiling |
+
+The **ceiling is 2 h 30 m, derived from the staleness threshold** rather than chosen for
+battery. Sleeping straight through to dawn would be cheaper, but the forecast would cross
+into `STALE` overnight and the widget would greet you dimmed and amber-footed first thing in
+the morning, reporting a problem that does not exist. A test asserts the ceiling stays below
+`UvRepository.DEFAULT_STALE_AFTER` so retuning one cannot silently break the other.
+
+Two pieces of work, for two reasons. The **adaptive** one-time request reschedules itself,
+which is what lets each wake be timed from the actual forecast. A self-rescheduling chain
+has exactly one failure mode and it is fatal — drop a single link and it never runs again —
+so a plain **periodic backstop** runs every six hours and re-seeds it. Both run the same
+worker, so a backstop run naturally restarts the chain.
+
+Scheduling is (re)seeded when a widget is added, when settings are saved, and on every
+manual tap. It is cancelled only when **both** providers have zero instances: `onDisabled`
+fires when the last instance of *one* provider goes away, so cancelling there would stop
+refreshing the other face while it is still on the home screen.
+
+`updatePeriodMillis` stays `0`. Its floor is 30 minutes, it fires unreliably, and it carries
+no network guarantee.
 
 ## Configuration
 

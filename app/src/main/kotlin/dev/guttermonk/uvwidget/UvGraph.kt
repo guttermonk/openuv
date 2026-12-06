@@ -3,8 +3,10 @@ package dev.guttermonk.uvwidget
 import android.annotation.SuppressLint
 import android.content.Context
 import android.text.format.DateFormat
+import dev.guttermonk.uvwidget.core.RefreshSchedule
 import dev.guttermonk.uvwidget.core.SourceId
 import dev.guttermonk.uvwidget.core.UvRepository
+import dev.guttermonk.uvwidget.core.UvState
 import dev.guttermonk.uvwidget.core.source.CurrentUvIndexSource
 import dev.guttermonk.uvwidget.core.source.InMemoryFailureMemo
 import dev.guttermonk.uvwidget.core.source.MetNoSource
@@ -22,13 +24,18 @@ import dev.guttermonk.uvwidget.data.SettingsStore
 import dev.guttermonk.uvwidget.data.UvSettings
 import dev.guttermonk.uvwidget.net.OkHttpTransport
 import java.time.Clock
+import java.time.Duration
 import java.time.ZoneId
 
 sealed interface WidgetSnapshot {
     /** No location configured and none readable — prompt rather than invent one. */
     data object NeedsLocation : WidgetSnapshot
 
-    data class Ready(val model: WidgetModel) : WidgetSnapshot
+    /**
+     * [nextRefresh] is computed here because this is the only place the forecast itself is
+     * in scope; the widgets and the worker both only need the answer.
+     */
+    data class Ready(val model: WidgetModel, val nextRefresh: Duration) : WidgetSnapshot
 }
 
 /**
@@ -78,7 +85,14 @@ class UvGraph private constructor(private val app: Context) {
             primarySource = config.primarySource,
             timeFormat = if (DateFormat.is24HourFormat(app)) TimeFormat.H24 else TimeFormat.H12,
         )
-        return WidgetSnapshot.Ready(presenter.present(state))
+
+        val nextRefresh = when (state) {
+            is UvState.Loaded -> RefreshSchedule.next(state.forecast, clock.instant(), config.threshold)
+            // Served nothing at all, so come back soon rather than on the day's rhythm.
+            is UvState.Unavailable -> RefreshSchedule.RETRY
+        }
+
+        return WidgetSnapshot.Ready(presenter.present(state), nextRefresh)
     }
 
     private fun sourceFor(id: SourceId): UvSource = when (id) {

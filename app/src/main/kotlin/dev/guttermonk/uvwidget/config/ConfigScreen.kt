@@ -41,6 +41,7 @@ import dev.guttermonk.uvwidget.core.SourceId
 import dev.guttermonk.uvwidget.core.source.GeoPlace
 import dev.guttermonk.uvwidget.widget.UvMiniWidget
 import dev.guttermonk.uvwidget.widget.UvWidget
+import dev.guttermonk.uvwidget.work.RefreshScheduler
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -65,6 +66,9 @@ fun ConfigScreen(
         // Both providers, always. The settings they read have just changed underneath them.
         UvWidget().updateAll(context)
         UvMiniWidget().updateAll(context)
+        // The existing schedule was derived from the old threshold and location, and a
+        // first-time setup has no schedule at all yet.
+        RefreshScheduler.onSettingsChanged(context)
         onFinished()
     }
 
