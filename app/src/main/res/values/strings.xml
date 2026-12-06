@@ -84,6 +84,15 @@
     <string name="config_text_auto_note">Contrasts with the chosen background, or follows the system theme when the background does.</string>
     <string name="config_band_note">The UV number keeps its WHO band colour whatever you choose here &#8212; severity should not be a matter of taste.</string>
 
+    <string name="config_show">Show</string>
+    <string name="config_show_note">Turning a row off frees room, so the rest can be larger.</string>
+    <string name="config_row_band">Band name (LOW, HIGH)</string>
+    <string name="config_row_advice">Protection advice</string>
+    <string name="config_row_window">Danger window times</string>
+    <string name="config_row_peak">Peak and average</string>
+    <string name="config_row_tomorrow">Tomorrow</string>
+    <string name="config_row_footer">Source and age</string>
+
     <string name="config_text_size">Text size</string>
     <string name="config_text_size_value">%1$s%% of normal</string>
 

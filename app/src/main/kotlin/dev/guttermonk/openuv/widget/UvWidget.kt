@@ -140,7 +140,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
             Spacer(GlanceModifier.width(10.dp))
             // The band alone. The day marker used to sit under it, where it read as
             // modifying "LOW" rather than the window — it now prefixes the times instead.
-            Text(
+            if (style.rows.band) Text(
                 // ROOT, not the device locale: UvBand.label is a hardcoded English
                 // string, and case-mapping one of those under e.g. Turkish rules is
                 // simply wrong. It is also the locale read lint rightly objects to.
@@ -158,7 +158,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
         // Directly under the band: the reading and what to do about it read as one
         // statement. Coloured by the band so the two agree at a glance, and dimmed along
         // with everything else once the reading goes stale.
-        Text(
+        if (style.rows.advice) Text(
             text = context.getString(protectionText(model.protection)),
             style = TextStyle(
                 fontSize = style.sp(12),
@@ -178,8 +178,10 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
         // Today's line, carrying its window times as well as its figures. One status slot
         // holds whichever of the three states today is in: never crossed, already
         // finished, or running/ahead — in which case the times themselves say so.
-        Text(
-            text = buildString {
+        // Status and figures share a line, so each half is included only if its row is on
+        // and the line itself disappears when both are off.
+        val todayLine = buildString {
+            if (style.rows.window) {
                 val endedAt = model.todayEndedAt
                 val todayWindow = model.today
                 when {
@@ -189,15 +191,22 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
                     // No peak either: the forecast does not reach today at all.
                     else -> append(context.getString(R.string.no_forecast))
                 }
+            }
+            if (style.rows.peakAverage) {
                 model.todayPeak?.let {
-                    append(" · peak ")
+                    if (isNotEmpty()) append(" · ")
+                    append("peak ")
                     append(it)
                 }
                 model.todayAverage?.let {
-                    append(" · avg ")
+                    if (isNotEmpty()) append(" · ")
+                    append("avg ")
                     append(it)
                 }
-            },
+            }
+        }
+        if (todayLine.isNotEmpty()) Text(
+            text = todayLine,
             style = TextStyle(
                 fontSize = style.sp(14),
                 fontWeight = FontWeight.Medium,
@@ -209,7 +218,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
         // and keeps the two days from running together.
         Spacer(GlanceModifier.defaultWeight())
 
-        Text(
+        if (style.rows.tomorrow) Text(
             text = buildString {
                 append(context.getString(R.string.tomorrow))
                 append(" · ")
@@ -227,7 +236,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
 
         Spacer(GlanceModifier.height(4.dp))
 
-        Text(
+        if (style.rows.footer) Text(
             text = model.footer,
             style = TextStyle(fontSize = style.sp(10), color = footerColor(model, style)),
         )
@@ -257,7 +266,7 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
             // string that wraps does not just look cramped — it pushes the footer out of
             // the widget entirely. Any of these can grow: a longer locale, a 140% text
             // scale, or simply "8:34am → 5:58pm" on a two-cell widget.
-            if (style.showsBandLabel) {
+            if (style.showsBandLabel && style.rows.band) {
                 Text(
                     text = model.band.label.uppercase(Locale.ROOT),
                     style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
@@ -269,7 +278,7 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
             // tomorrow reads as today — the one mistake worth designing out.
             val todayWindow = model.today
             val endedAt = model.todayEndedAt
-            Text(
+            if (style.rows.window) Text(
                 text = when {
                     model.todaySafe -> context.getString(R.string.no_window)
                     endedAt != null -> context.getString(R.string.window_ended, endedAt)
@@ -286,15 +295,17 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                 maxLines = 1,
             )
 
-            model.todayPeak?.let { peak ->
-                Text(
-                    text = "peak $peak" + (model.todayAverage?.let { " · avg $it" } ?: ""),
-                    style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
-                    maxLines = 1,
-                )
+            if (style.rows.peakAverage) {
+                model.todayPeak?.let { peak ->
+                    Text(
+                        text = "peak $peak" + (model.todayAverage?.let { " · avg $it" } ?: ""),
+                        style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                        maxLines = 1,
+                    )
+                }
             }
 
-            if (style.showsFooter) {
+            if (style.showsFooter && style.rows.footer) {
                 Text(
                     text = model.footer,
                     style = TextStyle(fontSize = style.sp(8), color = footerColor(model, style)),

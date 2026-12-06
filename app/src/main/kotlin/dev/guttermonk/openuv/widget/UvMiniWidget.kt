@@ -95,7 +95,7 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
         fitLimit = WidgetAppearance.fitScale(
             requested = snapshot.appearance.effectiveTextScale,
             available = LocalSize.current.height.value,
-            neededAtUnitScale = FaceStyle.MINI_CONTENT_DP,
+            neededAtUnitScale = FaceStyle.miniContentDp(snapshot.appearance.rows),
         ),
     )
     Box(
@@ -156,7 +156,7 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
 
         // Hour-rounded and rounded outward: at this size there is no room for 08:34, and
         // under-reporting the window would be the one error that actually burns someone.
-        Text(
+        if (style.rows.window) Text(
             text = when {
                 todayWindow != null -> todayWindow.compact
                 // A word rather than a dash: a dash reads as missing data instead of as a
@@ -183,7 +183,7 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
 
         // At larger type the number and the hours take the whole cell, so the third line
         // goes rather than all three being squeezed into something unreadable.
-        if (style.showsMiniPeak) {
+        if (style.showsMiniPeak && style.rows.peakAverage) {
             model.todayPeak?.let { peak ->
                 Text(
                     text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),

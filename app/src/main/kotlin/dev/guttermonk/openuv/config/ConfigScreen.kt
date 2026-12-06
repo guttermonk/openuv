@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -45,6 +46,7 @@ import dev.guttermonk.openuv.core.SourceId
 import dev.guttermonk.openuv.core.source.GeoPlace
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
+import dev.guttermonk.openuv.core.ui.WidgetRows
 import dev.guttermonk.openuv.core.ui.WidgetTextTone
 import dev.guttermonk.openuv.widget.redrawAllWidgets
 import dev.guttermonk.openuv.work.RefreshScheduler
@@ -213,6 +215,17 @@ private fun AppearanceTab(
     }
     Hint(stringResource(R.string.config_band_note))
 
+    // Immediately above text size, because the two trade against each other: a row turned
+    // off is what buys the room for the rest to grow.
+    Section(stringResource(R.string.config_show))
+    RowToggle(R.string.config_row_band, appearance.rows.band, onChange) { it.copy(band = !it.band) }
+    RowToggle(R.string.config_row_advice, appearance.rows.advice, onChange) { it.copy(advice = !it.advice) }
+    RowToggle(R.string.config_row_window, appearance.rows.window, onChange) { it.copy(window = !it.window) }
+    RowToggle(R.string.config_row_peak, appearance.rows.peakAverage, onChange) { it.copy(peakAverage = !it.peakAverage) }
+    RowToggle(R.string.config_row_tomorrow, appearance.rows.tomorrow, onChange) { it.copy(tomorrow = !it.tomorrow) }
+    RowToggle(R.string.config_row_footer, appearance.rows.footer, onChange) { it.copy(footer = !it.footer) }
+    Hint(stringResource(R.string.config_show_note))
+
     Section(stringResource(R.string.config_text_size))
     Slider(
         value = appearance.textScale,
@@ -230,6 +243,38 @@ private fun AppearanceTab(
         ),
         style = MaterialTheme.typography.bodyMedium,
     )
+}
+
+/**
+ * One row's visibility. The whole line toggles, not just the switch — a 40dp target in a
+ * list of six is needlessly fiddly.
+ */
+@Composable
+private fun RowToggle(
+    label: Int,
+    checked: Boolean,
+    onChange: ((WidgetAppearance) -> WidgetAppearance) -> Unit,
+    toggle: (WidgetRows) -> WidgetRows,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onChange { it.copy(rows = toggle(it.rows)) } }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(label),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = checked,
+            // Null so the row's own click handles it; a switch with its own handler would
+            // fire twice when the row is tapped.
+            onCheckedChange = null,
+        )
+    }
 }
 
 @Composable

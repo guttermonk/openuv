@@ -10,6 +10,7 @@ import dev.guttermonk.openuv.core.UvBand
 import dev.guttermonk.openuv.core.ui.ResolvedTone
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
+import dev.guttermonk.openuv.core.ui.WidgetRows
 
 /**
  * Appearance settings turned into the handful of values a face actually draws with.
@@ -32,6 +33,8 @@ internal data class FaceStyle(
     val showsBandLabel: Boolean,
     val showsFooter: Boolean,
     val showsMiniPeak: Boolean,
+    /** Which rows the user has asked to see. */
+    val rows: WidgetRows,
 ) {
     /** Every font size on every face goes through here, so one setting moves all of them. */
     fun sp(base: Int): TextUnit = (base * scale).sp
@@ -49,8 +52,29 @@ internal data class FaceStyle(
          * occupies roughly 1.25x its point size once leading is counted, and these are the
          * sum over each face's lines plus its padding.
          */
-        const val MINI_CONTENT_DP: Float = 71f
-        const val COMPACT_CONTENT_DP: Float = 68f
+        private val MINI_LINES = mapOf(
+            WidgetRows.Row.NUMBER to 46f,
+            WidgetRows.Row.WINDOW to 15f,
+            WidgetRows.Row.PEAK_AVERAGE to 12f,
+        )
+
+        private val COMPACT_LINES = mapOf(
+            WidgetRows.Row.BAND to 13f,
+            WidgetRows.Row.WINDOW to 18f,
+            WidgetRows.Row.PEAK_AVERAGE to 13f,
+            WidgetRows.Row.FOOTER to 12f,
+        )
+
+        /**
+         * What a face's visible rows occupy at 100%, in dp. Turning a row off therefore
+         * buys room for the rest rather than just leaving a gap.
+         */
+        fun miniContentDp(rows: WidgetRows): Float = rows.contentDp(MINI_LINES) + MINI_PADDING
+
+        fun compactContentDp(rows: WidgetRows): Float = rows.contentDp(COMPACT_LINES) + COMPACT_PADDING
+
+        private const val MINI_PADDING: Float = 6f
+        private const val COMPACT_PADDING: Float = 16f
 
         /**
          * @param fitLimit the largest scale this face has room for, from
@@ -98,6 +122,7 @@ internal data class FaceStyle(
                 showsBandLabel = WidgetAppearance.showsBandLabel(scale),
                 showsFooter = WidgetAppearance.showsFooter(scale),
                 showsMiniPeak = WidgetAppearance.showsMiniPeak(scale),
+                rows = appearance.rows,
             )
         }
     }

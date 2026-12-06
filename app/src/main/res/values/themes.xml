@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  No action bar. The config screen draws its own header and tab row, so the platform one
+  only repeated the title above them. Colours are left to Compose, which sets its own
+  scheme from the system theme; this exists to remove chrome, not to style anything.
+-->
+<resources>
+    <style name="Theme.OpenUV" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">?android:attr/colorBackground</item>
+    </style>
+</resources>

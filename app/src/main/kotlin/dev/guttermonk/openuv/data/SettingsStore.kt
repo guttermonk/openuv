@@ -12,6 +12,7 @@ import dev.guttermonk.openuv.core.DangerWindows
 import dev.guttermonk.openuv.core.SourceId
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
+import dev.guttermonk.openuv.core.ui.WidgetRows
 import dev.guttermonk.openuv.core.ui.WidgetTextTone
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
@@ -90,6 +91,14 @@ class SettingsStore(private val context: Context) {
                     ?.let { WidgetTextTone.fromSlug(it) ?: LEGACY_TONES[it] }
                     ?: WidgetTextTone.AUTOMATIC,
                 textScale = prefs[TEXT_SCALE] ?: WidgetAppearance.DEFAULT_TEXT_SCALE,
+                rows = WidgetRows(
+                    band = prefs[ROW_BAND] ?: true,
+                    advice = prefs[ROW_ADVICE] ?: true,
+                    window = prefs[ROW_WINDOW] ?: true,
+                    peakAverage = prefs[ROW_PEAK_AVERAGE] ?: true,
+                    tomorrow = prefs[ROW_TOMORROW] ?: true,
+                    footer = prefs[ROW_FOOTER] ?: true,
+                ),
             ),
             fixedLocation = location,
             followDeviceLocation = prefs[FOLLOW_LOCATION] ?: false,
@@ -127,6 +136,12 @@ class SettingsStore(private val context: Context) {
             prefs[OPACITY] = appearance.opacity
             prefs[TEXT_TONE] = appearance.textTone.slug
             prefs[TEXT_SCALE] = appearance.textScale
+            prefs[ROW_BAND] = appearance.rows.band
+            prefs[ROW_ADVICE] = appearance.rows.advice
+            prefs[ROW_WINDOW] = appearance.rows.window
+            prefs[ROW_PEAK_AVERAGE] = appearance.rows.peakAverage
+            prefs[ROW_TOMORROW] = appearance.rows.tomorrow
+            prefs[ROW_FOOTER] = appearance.rows.footer
         }
     }
 
@@ -176,5 +191,11 @@ class SettingsStore(private val context: Context) {
         val OPACITY = floatPreferencesKey("opacity")
         val TEXT_TONE = stringPreferencesKey("text_tone")
         val TEXT_SCALE = floatPreferencesKey("text_scale")
+        val ROW_BAND = booleanPreferencesKey("row_band")
+        val ROW_ADVICE = booleanPreferencesKey("row_advice")
+        val ROW_WINDOW = booleanPreferencesKey("row_window")
+        val ROW_PEAK_AVERAGE = booleanPreferencesKey("row_peak_average")
+        val ROW_TOMORROW = booleanPreferencesKey("row_tomorrow")
+        val ROW_FOOTER = booleanPreferencesKey("row_footer")
     }
 }

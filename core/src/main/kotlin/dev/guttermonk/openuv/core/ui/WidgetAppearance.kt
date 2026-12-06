@@ -36,7 +36,46 @@ enum class WidgetTextTone(val slug: String) {
     }
 }
 
+/**
+ * Which rows a face draws.
+ *
+ * The UV number is not here: a widget showing nothing is not a configuration anyone wants,
+ * and every other row is a refinement of it.
+ *
+ * Rows a given size does not have are simply ignored by it — the 1x1 has no advice line or
+ * footer to hide. Each flag means "show this where it exists".
+ */
+data class WidgetRows(
+    val band: Boolean = true,
+    val advice: Boolean = true,
+    val window: Boolean = true,
+    val peakAverage: Boolean = true,
+    val tomorrow: Boolean = true,
+    val footer: Boolean = true,
+) {
+    /**
+     * Roughly what these rows occupy at 100%, in dp, for a face whose line heights are
+     * given. Feeds [WidgetAppearance.fitScale], so turning a row off buys room for larger
+     * type rather than just leaving a gap.
+     */
+    fun contentDp(lineHeights: Map<Row, Float>): Float =
+        Row.entries.filter(::shows).sumOf { lineHeights[it]?.toDouble() ?: 0.0 }.toFloat()
+
+    fun shows(row: Row): Boolean = when (row) {
+        Row.NUMBER -> true
+        Row.BAND -> band
+        Row.ADVICE -> advice
+        Row.WINDOW -> window
+        Row.PEAK_AVERAGE -> peakAverage
+        Row.TOMORROW -> tomorrow
+        Row.FOOTER -> footer
+    }
+
+    enum class Row { NUMBER, BAND, ADVICE, WINDOW, PEAK_AVERAGE, TOMORROW, FOOTER }
+}
+
 data class WidgetAppearance(
+    val rows: WidgetRows = WidgetRows(),
     val background: WidgetBackground = WidgetBackground.FOLLOW_APP,
     /** 0f transparent to 1f opaque. Applies to the background only. */
     val opacity: Float = DEFAULT_OPACITY,
