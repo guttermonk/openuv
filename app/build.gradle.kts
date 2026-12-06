@@ -1,3 +1,7 @@
+// Imported rather than fully qualified: inside this script `java` resolves to Gradle's own
+// java extension, so `java.util.Properties` does not compile here.
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +9,20 @@ plugins {
     // is used; without this plugin every @Composable in the widget fails to compile.
     alias(libs.plugins.compose.compiler)
 }
+
+/**
+ * Release signing details, or null when this clone has no keystore.
+ *
+ * Optional on purpose. This is a public repository, so a fresh clone must still be able to
+ * run `assembleRelease` — it just produces an unsigned APK. Making the keystore mandatory
+ * would break the build for everyone who is not the maintainer.
+ *
+ * keystore.properties and the keystore itself are gitignored. See README for generating one.
+ */
+val releaseKeystore: Properties? =
+    rootProject.file("keystore.properties")
+        .takeIf { it.exists() }
+        ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 
 android {
     namespace = "dev.guttermonk.openuv"
@@ -25,11 +43,28 @@ android {
         // behaviour, and none of that can be verified without a device to run it on.
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1"
+        // Three components so release tags sort and compare predictably — Obtainium and
+        // friends read the tag to decide whether an update exists.
+        versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystore.getProperty("storeFile"))
+                storePassword = releaseKeystore.getProperty("storePassword")
+                keyAlias = releaseKeystore.getProperty("keyAlias")
+                keyPassword = releaseKeystore.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
+            // Null when no keystore is present, which leaves the APK unsigned rather than
+            // failing the build. An unsigned APK will not install — that is the signal.
+            signingConfig = signingConfigs.findByName("release")
+
             // Left off until a release build can actually be run on a device: shrinking a
             // Glance + kotlinx.serialization app is exactly where silent runtime breakage
             // hides, and claiming it works untested would be worse than not enabling it.

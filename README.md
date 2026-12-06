@@ -42,6 +42,66 @@ nix develop .#core --command gradle :core:test
 Plugin fails at configuration time without one, which would otherwise take `:core:test`
 down with it.
 
+## Installing
+
+### From a release
+
+Point [Obtainium](https://github.com/ImranR98/Obtainium) (or any GitHub-release installer) at
+`https://github.com/guttermonk/openuv`. It reads the latest release and installs the APK
+asset attached to it — so there must be a release with exactly one APK on it, or you get
+"could not find a suitable release".
+
+### From source, over USB
+
+```sh
+nix develop --command gradle :app:installDebug
+```
+
+Debug-signed, so it installs alongside anything else. Note that **the key which signs your
+first install is the key you are stuck with**: Android refuses an upgrade signed by a
+different key, so moving from a debug build to a release build later means uninstalling
+first. If you intend to track releases, start with a release build.
+
+## Cutting a release
+
+Release signing is optional in the build. A clone without a keystore still runs
+`assembleRelease`, it just produces `app-release-unsigned.apk`, which will not install —
+making the keystore mandatory would break the build for everyone who is not the maintainer.
+
+**One-time:** generate an upload key. Keep it *outside* the repository — gitignored is one
+`git add -f` away from published, and a leaked key lets anyone ship an "update" your phone
+accepts as genuine. Guard the file and its password; losing them means every future release
+needs an uninstall.
+
+```sh
+nix develop --command keytool -genkeypair -v \
+  -keystore ~/.android/openuv-release.jks -alias openuv \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=guttermonk, O=openuv"
+```
+
+Then write `keystore.properties` at the repo root (gitignored):
+
+```properties
+storeFile=/home/you/.android/openuv-release.jks
+storePassword=…
+keyAlias=openuv
+keyPassword=…
+```
+
+**Per release:** bump `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then
+
+```sh
+nix develop --command gradle :app:assembleRelease
+cp app/build/outputs/apk/release/app-release.apk openuv-0.1.0.apk
+git tag -s v0.1.0 -m "openuv 0.1.0" && git push origin v0.1.0
+gh release create v0.1.0 openuv-0.1.0.apk --title "openuv 0.1.0" --notes "…"
+```
+
+`versionCode` must increase every release or Android will refuse the upgrade. Attach one
+APK per release and name it meaningfully — installers pick assets by name, and two APKs on
+one release is ambiguous.
+
 ## Sources
 
 | Source | UV field | Series starts at | Notes |

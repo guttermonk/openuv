@@ -6,7 +6,11 @@ local.properties
 .kotlin/
 captures/
 *.apk
+
+# Signing material. Never commit any of this — a leaked upload key means anyone can ship
+# an "update" to your app that the phone will accept as genuine.
 *.keystore
-!debug.keystore
+*.jks
+keystore.properties
 result
 result-*
