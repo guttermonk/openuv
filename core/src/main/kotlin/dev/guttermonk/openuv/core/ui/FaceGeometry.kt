@@ -34,10 +34,15 @@ object FaceGeometry {
      */
     private val FULL_LINES = mapOf(
         WidgetRows.Row.NUMBER to 68f,
-        WidgetRows.Row.ADVICE to 16f,
-        WidgetRows.Row.WINDOW to 19f,
-        WidgetRows.Row.TOMORROW to 16f,
-        WidgetRows.Row.FOOTER to 13f,
+        // Each of these carries the 3dp separator drawn above it as well as its own text,
+        // so the count stays right however many blocks are visible. Holding the separators
+        // in the padding meant one fixed figure standing in for a variable number of them,
+        // and it went stale as soon as the face began laying its blocks out in the user's
+        // order rather than a fixed sequence.
+        WidgetRows.Row.ADVICE to 19f,
+        WidgetRows.Row.WINDOW to 22f,
+        WidgetRows.Row.TOMORROW to 19f,
+        WidgetRows.Row.FOOTER to 16f,
     )
 
     /** The number sits beside these rather than above them, so it costs no height. */
@@ -56,9 +61,9 @@ object FaceGeometry {
         WidgetFace.MINI -> MINI_LINES
     }
 
-    /** Padding, plus the fixed spacers between the large face's blocks. */
+    /** Padding, plus the gap under the large face's header. */
     private fun padding(face: WidgetFace): Float = when (face) {
-        WidgetFace.LARGE -> 36f
+        WidgetFace.LARGE -> 30f
         WidgetFace.COMPACT -> 16f
         WidgetFace.MINI -> 6f
     }
@@ -76,25 +81,29 @@ object FaceGeometry {
     /**
      * The height each small face has, derived from where it was seen to overflow.
      *
-     * The 1x1 overflowed above 120% and the 2x1 above 110%, both drawing their default
-     * rows. Rather than freeze those as ceilings on the setting — which would have been
-     * wrong the moment a row was added or removed — they are read backwards into the height
-     * each face must have had, and [contentDp] then does the arithmetic for any row set.
-     * One measurement per face, generalised by the line heights.
+     * The 1x1 overflowed above 120%, and the 2x1 and 4x2 above 110%, each drawing its
+     * default rows. Rather than freeze those as ceilings on the setting — which would have
+     * been wrong the moment a row was added or removed — they are read backwards into the
+     * height each face must have had, and [contentDp] then does the arithmetic for any row
+     * set. One measurement per face, generalised by the line heights.
      *
      * This is why fewer rows buys larger text: the budget is fixed, so a shorter row set
      * divides into it further.
      *
-     * The two disagree by about 7% about what one cell of height is, which is the error in
-     * the line estimates showing through. Each face keeps its own figure rather than a
+     * The figures disagree by a few percent about what a cell of height is, which is the
+     * error in the line estimates showing through. Each face keeps its own rather than a
      * shared average, since each was measured against the face it constrains.
+     *
+     * The 4x2 went without one of these for a while, on the grounds that nothing had been
+     * seen to overflow there — which was a statement about what had been looked at, not
+     * about the face. Its footer clipped above 110% just as the others did. A launcher
+     * reports a cell size larger than what is actually drawable inside it, so trusting that
+     * figure alone was never going to hold for any face.
      */
     val budgetDp: Map<WidgetFace, Float> = mapOf(
         WidgetFace.MINI to contentDp(WidgetFace.MINI, WidgetFace.MINI.defaults) * 1.2f,
         WidgetFace.COMPACT to contentDp(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults) * 1.1f,
-        // No observed overflow: the 4x2 has real room, and what it has is better read from
-        // the size the launcher reports than from a measurement never taken.
-        WidgetFace.LARGE to Float.POSITIVE_INFINITY,
+        WidgetFace.LARGE to contentDp(WidgetFace.LARGE, WidgetFace.LARGE.defaults) * 1.1f,
     )
 
     /**

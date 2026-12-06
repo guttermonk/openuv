@@ -188,6 +188,22 @@ class FaceGeometryTest {
             FaceGeometry.drawnScale(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults, 1.4f),
             absoluteTolerance = TOLERANCE,
         )
+        assertEquals(
+            1.1f,
+            FaceGeometry.drawnScale(WidgetFace.LARGE, WidgetFace.LARGE.defaults, 1.4f),
+            absoluteTolerance = TOLERANCE,
+        )
+    }
+
+    @Test
+    fun `the large face still fits at 100 percent, which is where it was reported fine`() {
+        // The other half of the same report: fine at 100%, clipped above 110%. A budget
+        // read back from the upper figure has to leave the lower one untouched.
+        assertEquals(
+            1f,
+            FaceGeometry.drawnScale(WidgetFace.LARGE, WidgetFace.LARGE.defaults, 1f),
+            absoluteTolerance = TOLERANCE,
+        )
     }
 
     @Test
@@ -202,6 +218,12 @@ class FaceGeometryTest {
 
             WidgetRows.Row.OPTIONAL.filter { full.shows(it) }.forEach { row ->
                 val fewer = full.with(row, false)
+                // A row that shares a line with another costs no height, so hiding it
+                // cannot buy any. Those are covered by their own test.
+                if (FaceGeometry.contentDp(face, fewer) >= FaceGeometry.contentDp(face, full)) {
+                    return@forEach
+                }
+
                 val loosened = FaceGeometry.drawnScale(
                     face,
                     fewer,
@@ -246,14 +268,33 @@ class FaceGeometryTest {
     }
 
     @Test
-    fun `the large face is bounded by its cell rather than by a measurement`() {
-        // Nothing was ever observed to overflow on the 4x2, so there is no figure to read
-        // backwards. It takes the launcher's word instead.
-        assertTrue(FaceGeometry.budgetDp.getValue(WidgetFace.LARGE).isInfinite())
-        assertEquals(
-            1.4f,
-            FaceGeometry.drawnScale(WidgetFace.LARGE, WidgetRows(), 1.4f),
-        )
+    fun `every face is bounded by a measurement, not by the launcher's word`() {
+        // The 4x2 went without a budget on the grounds that nothing had been seen to
+        // overflow there, which described what had been looked at rather than the face.
+        // Its footer clipped above 110% like the rest.
+        WidgetFace.entries.forEach { face ->
+            assertTrue(
+                FaceGeometry.budgetDp.getValue(face).isFinite(),
+                "$face is still trusting the reported cell size",
+            )
+        }
+    }
+
+    @Test
+    fun `rows that share a line cost no height, and so buy none back`() {
+        // On the 4x2 the band sits beside the number and the peak shares the window's
+        // line. Hiding either frees nothing, which is why the general "fewer rows buys
+        // larger text" check has to ask what a row actually costs rather than assume.
+        val full = WidgetFace.LARGE.defaults
+
+        listOf(WidgetRows.Row.BAND, WidgetRows.Row.PEAK_AVERAGE).forEach { row ->
+            assertEquals(
+                FaceGeometry.contentDp(WidgetFace.LARGE, full),
+                FaceGeometry.contentDp(WidgetFace.LARGE, full.with(row, false)),
+                absoluteTolerance = TOLERANCE,
+                "$row should be free on the large face",
+            )
+        }
     }
 
     /** Every row set a face would actually accept — within its own rows and its own cap. */
