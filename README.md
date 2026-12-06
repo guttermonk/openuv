@@ -225,3 +225,28 @@ cloud can push UV below 3 for an hour without making that hour safe to spend unc
 - The 1×1 widget's hour-rounded view rounds **outward**. Reporting that protection ends at
   15:00 when it really ends at 15:18 causes a burn; reporting 16:00 costs a little
   unnecessary sunscreen.
+
+## Licence
+
+**GPL-3.0-or-later.** Full text in [LICENSE](LICENSE).
+
+```
+openuv — an Android UV index widget
+Copyright (C) 2026 guttermonk
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+this program. If not, see <https://www.gnu.org/licenses/>.
+```
+
+Forecast data is **not** covered by this licence. Each upstream sets its own terms, and some
+require attribution when the data is redistributed — see the links in [Sources](#sources)
+before building anything on top of this.
