@@ -74,6 +74,15 @@ sealed interface WidgetModel {
          */
         val todaySafe: Boolean,
 
+        /**
+         * When today's window closed, or `null` while it is still ahead, still running, or
+         * never existed.
+         *
+         * Being non-null is what "evening" means here: today's figures have become a
+         * record rather than a forecast, and the guidance now describes tomorrow.
+         */
+        val todayEndedAt: String?,
+
         val sourceLabel: String,
         val ageLabel: String,
         val staleness: Staleness,
@@ -153,6 +162,9 @@ class WidgetPresenter(
             todayAverage = (todayWindow?.average ?: DangerWindows.dayAverage(state.forecast, today))
                 ?.let(::oneDecimal),
             todaySafe = todayWindow == null,
+            todayEndedAt = todayWindow
+                ?.takeIf { it.hasEndedBy(now.atZone(state.forecast.zone)) }
+                ?.let { time(it.end.toLocalTime()) },
             day = dated?.let { dayOf(it.date, now, state.forecast.zone) } ?: WindowDay.TODAY,
             sourceLabel = state.source.label,
             ageLabel = ageLabel(state.age),

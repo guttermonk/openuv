@@ -22,6 +22,8 @@
     <string name="no_window">Safe all day</string>
     <string name="no_window_inline">safe all day</string>
     <string name="no_window_short">safe</string>
+    <!-- %1$s is the time today's danger window closed, already locale-formatted. -->
+    <string name="window_ended">ended %1$s</string>
 
     <!--
       WHO Global Solar UV Index guidance, condensed to fit a widget. Three tiers, because

@@ -217,18 +217,50 @@ class WidgetPresenterTest {
         assertEquals(WindowDay.TOMORROW, model.day)
         assertEquals("3.9", assertNotNull(model.window).peak)
 
-        // But today's figures stay on the face, in the present tense, describing a window
-        // that finished an hour ago.
+        // Today's figures stay on the face, but are now marked as a record rather than a
+        // forecast — without this they read as live all evening.
         assertTrue(!model.todaySafe)
+        assertEquals("17:58", model.todayEndedAt)
         assertEquals("9.4", model.todayPeak)
         assertEquals("6.9", model.todayAverage)
 
-        // And the advice is derived from tomorrow's peak while sitting directly above
-        // today's numbers — protection "required" at 7pm, for a window not yet begun.
+        // The advice is derived from tomorrow's peak. todayEndedAt being non-null is what
+        // tells the widget to dim it, so it reads as a plan rather than a call to act now.
         assertEquals(UvProtection.REQUIRED, model.protection)
 
         assertEquals(1, model.uvNow)
         assertEquals(UvBand.LOW, model.band)
+    }
+
+    @Test
+    fun `todayEndedAt stays null until the window actually closes`() {
+        // Marking a window "ended" early would dim live guidance, which is the one
+        // direction that matters — so each state before the close is pinned.
+        clock.set(dayStart.plus(Duration.ofHours(7)))
+        assertNull(
+            assertIs<WidgetModel.Ready>(presenter().present(loaded())).todayEndedAt,
+            "window still ahead",
+        )
+
+        clock.set(dayStart.plus(Duration.ofHours(13)))
+        assertNull(
+            assertIs<WidgetModel.Ready>(presenter().present(loaded())).todayEndedAt,
+            "window still running",
+        )
+
+        // 17:58 exactly — the boundary itself is not yet past.
+        clock.set(dayStart.plus(Duration.ofHours(17)).plus(Duration.ofMinutes(58)))
+        assertNull(
+            assertIs<WidgetModel.Ready>(presenter().present(loaded())).todayEndedAt,
+            "closing instant is not yet ended",
+        )
+
+        val quiet = List(24) { if (it in 9..15) 2.1 else 0.0 }
+        clock.set(dayStart.plus(Duration.ofHours(20)))
+        assertNull(
+            assertIs<WidgetModel.Ready>(presenter().present(loaded(curve = quiet))).todayEndedAt,
+            "a safe day has no window to end",
+        )
     }
 
     @Test

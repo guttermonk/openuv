@@ -148,7 +148,14 @@ private fun FullFace(model: WidgetModel.Ready) {
             style = TextStyle(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                color = UvColors.headline(model.band, model.staleness),
+                // Once today's window has closed this describes tomorrow, so it is dimmed
+                // rather than removed: still worth reading tonight, no longer a call to
+                // act now. The band colour would assert the opposite.
+                color = if (model.todayEndedAt != null) {
+                    UvColors.muted
+                } else {
+                    UvColors.headline(model.band, model.staleness)
+                },
             ),
         )
 
@@ -159,10 +166,15 @@ private fun FullFace(model: WidgetModel.Ready) {
             Text(
                 // No "today" prefix: this line's position under the headline already says
                 // which day it describes, and the word cost room the figures can use.
+                // Three states share one slot: never crossed, already finished, or still to
+                // come. Without the middle one today's numbers read as live all evening.
                 text = buildString {
+                    val endedAt = model.todayEndedAt
                     if (model.todaySafe) {
-                        // Worth stating outright rather than leaving to inference.
                         append(context.getString(R.string.no_window_inline))
+                        append(" · ")
+                    } else if (endedAt != null) {
+                        append(context.getString(R.string.window_ended, endedAt))
                         append(" · ")
                     }
                     append("peak ")
