@@ -25,6 +25,13 @@ internal data class FaceStyle(
     val muted: ColorProvider,
     val warning: ColorProvider,
     val scale: Float,
+    /**
+     * Which optional lines the small faces still have room for at this scale. Decided in
+     * `:core` where it can be tested, rather than by each composable guessing.
+     */
+    val showsBandLabel: Boolean,
+    val showsFooter: Boolean,
+    val showsMiniPeak: Boolean,
 ) {
     /** Every font size on every face goes through here, so one setting moves all of them. */
     fun sp(base: Int): TextUnit = (base * scale).sp
@@ -69,6 +76,9 @@ internal data class FaceStyle(
                 muted = text(UvColors.LIGHT_MUTED, UvColors.DARK_MUTED),
                 warning = text(UvColors.LIGHT_WARNING, UvColors.DARK_WARNING),
                 scale = appearance.effectiveTextScale,
+                showsBandLabel = appearance.showsBandLabel,
+                showsFooter = appearance.showsFooter,
+                showsMiniPeak = appearance.showsMiniPeak,
             )
         }
     }

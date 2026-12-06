@@ -156,12 +156,16 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
             maxLines = 1,
         )
 
-        model.todayPeak?.let { peak ->
-            Text(
-                text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
-                style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
-                maxLines = 1,
-            )
+        // At larger type the number and the hours take the whole cell, so the third line
+        // goes rather than all three being squeezed into something unreadable.
+        if (style.showsMiniPeak) {
+            model.todayPeak?.let { peak ->
+                Text(
+                    text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
+                    style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

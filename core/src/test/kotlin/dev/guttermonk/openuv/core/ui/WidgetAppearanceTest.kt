@@ -90,6 +90,42 @@ class WidgetAppearanceTest {
     }
 
     @Test
+    fun `small faces shed lines rather than truncate at larger type`() {
+        // The bug this exists for: at 140% the 2x1 rendered "Safe today" as "Sa…" and
+        // every other line likewise, because a face with four fixed lines cannot absorb
+        // bigger type. Shedding the least important line keeps the rest readable.
+        val normal = WidgetAppearance(textScale = 1f)
+        assertTrue(normal.showsBandLabel)
+        assertTrue(normal.showsFooter)
+        assertTrue(normal.showsMiniPeak)
+
+        val large = WidgetAppearance(textScale = WidgetAppearance.MAX_TEXT_SCALE)
+        assertTrue(!large.showsBandLabel)
+        assertTrue(!large.showsFooter)
+        assertTrue(!large.showsMiniPeak)
+    }
+
+    @Test
+    fun `lines are shed in order of how little they are missed`() {
+        // The band is first to go: the number is already coloured by it. The footer and
+        // the 1x1's peak line follow. The status line and the number itself never go.
+        val scales = listOf(1.0f, 1.1f, 1.2f, 1.25f, 1.3f, 1.4f)
+        val bandGone = scales.indexOfFirst { !WidgetAppearance(textScale = it).showsBandLabel }
+        val footerGone = scales.indexOfFirst { !WidgetAppearance(textScale = it).showsFooter }
+
+        assertTrue(bandGone in 1 until footerGone, "band should go before the footer")
+    }
+
+    @Test
+    fun `shedding is driven by the clamped scale, not the raw one`() {
+        // A stored value beyond the range must not shed lines the clamped scale can afford.
+        assertEquals(
+            WidgetAppearance(textScale = 1f).showsBandLabel,
+            WidgetAppearance(textScale = 0.2f).showsBandLabel,
+        )
+    }
+
+    @Test
     fun `slugs round-trip and are distinct`() {
         // These are the persisted storage format, so a duplicate or a typo would silently
         // map a saved setting onto the wrong value or reset it to the default.

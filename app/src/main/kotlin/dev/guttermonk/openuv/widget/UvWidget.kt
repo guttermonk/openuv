@@ -242,11 +242,13 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
             // string that wraps does not just look cramped — it pushes the footer out of
             // the widget entirely. Any of these can grow: a longer locale, a 140% text
             // scale, or simply "8:34am → 5:58pm" on a two-cell widget.
-            Text(
-                text = model.band.label.uppercase(Locale.ROOT),
-                style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
-                maxLines = 1,
-            )
+            if (style.showsBandLabel) {
+                Text(
+                    text = model.band.label.uppercase(Locale.ROOT),
+                    style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                    maxLines = 1,
+                )
+            }
 
             // Today only. At this size a day label would cost a line, and an unlabelled
             // tomorrow reads as today — the one mistake worth designing out.
@@ -277,11 +279,13 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                 )
             }
 
-            Text(
-                text = model.footer,
-                style = TextStyle(fontSize = style.sp(8), color = footerColor(model, style)),
-                maxLines = 1,
-            )
+            if (style.showsFooter) {
+                Text(
+                    text = model.footer,
+                    style = TextStyle(fontSize = style.sp(8), color = footerColor(model, style)),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

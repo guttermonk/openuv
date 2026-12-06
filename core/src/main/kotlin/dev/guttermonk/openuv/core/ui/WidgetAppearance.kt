@@ -56,6 +56,23 @@ data class WidgetAppearance(
         get() = textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
 
     /**
+     * Whether a face with a fixed line budget still has room for its least important lines.
+     *
+     * The small faces cannot grow: a 2x1 has four lines and a 1x1 has three, and bigger
+     * type does not make the cell bigger. Past these points the content has to go somewhere,
+     * and the only choices are to truncate every line — "Safe today" became "Sa…" — or to
+     * drop one and keep the rest legible. Dropping is the better failure: the band is
+     * already encoded in the number's colour, and the source and age are the least urgent
+     * thing on the face.
+     */
+    val showsBandLabel: Boolean get() = effectiveTextScale <= BAND_LABEL_LIMIT
+
+    val showsFooter: Boolean get() = effectiveTextScale <= FOOTER_LIMIT
+
+    /** The 1x1 is tighter still, and its third line is the first thing it can spare. */
+    val showsMiniPeak: Boolean get() = effectiveTextScale <= MINI_PEAK_LIMIT
+
+    /**
      * Which way the text should actually lean.
      *
      * `AUTOMATIC` means "contrast with the background", which is only answerable once the
@@ -84,6 +101,11 @@ data class WidgetAppearance(
          */
         const val MIN_TEXT_SCALE: Float = 0.8f
         const val MAX_TEXT_SCALE: Float = 1.4f
+
+        /** Scales past which a face starts shedding lines rather than truncating them. */
+        const val BAND_LABEL_LIMIT: Float = 1.1f
+        const val FOOTER_LIMIT: Float = 1.25f
+        const val MINI_PEAK_LIMIT: Float = 1.2f
     }
 }
 
