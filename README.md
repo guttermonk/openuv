@@ -13,8 +13,8 @@ of your choosing. No API keys, no accounts, no secrets in the repo.
 | 0. Nix dev shells | done |
 | 1. Domain models + danger-window math | done |
 | 2. Three source adapters + fixture tests | done |
-| 3. Fallback chain + cache | next |
-| 4. Glance widget (4×2 → 2×1) and 1×1 minimal | |
+| 3. Fallback chain + cache | done |
+| 4. Glance widget (4×2 → 2×1) and 1×1 minimal | next |
 | 5. Config activity | |
 | 6. Adaptive refresh scheduling | |
 
@@ -81,6 +81,32 @@ curl -s -H "User-Agent: uvwidget/0.1 you@example.com" \
 
 The window assertions are tied to the captured values, so re-capturing means re-deriving
 them. `Fixtures.capturedAt` records the instant the current set was taken.
+
+## Fallback and cache
+
+`SourceChain` tries each source in **exactly** the configured order and returns the first
+success. Nothing is promoted for having better data or demoted for being clear-sky only —
+you chose the order, and a chain that quietly reorders itself would make the widget's source
+label a lie. Each source gets a 6-second budget, and every attempt is recorded so the widget
+can show what happened.
+
+A failure memo skips a source that failed within the last 15 minutes, saving a repeated
+timeout on tap-to-refresh bursts. It is in-memory, so process death clears it — across a
+half-hourly refresh it rarely applies, which is deliberate. Crucially it **cannot starve the
+chain**: if every source is suppressed the memo is ignored and all are retried, since three
+simultaneous upstream outages are far less likely than airplane mode or a captive portal.
+
+`UvRepository` joins the chain to the cache. The widget renders from whatever it returns and
+never from a live fetch, which is what stops it going blank — a failed refresh leaves the
+last good forecast on screen with its age showing. `load()` serves a cache younger than 30
+minutes without any network at all, so a resize or a reboot does not cost three HTTP
+requests.
+
+The cache stores the coordinates it was fetched for. Without that, switching the widget from
+Denver to Sydney would render Denver's numbers under Sydney's name — plausible-looking and
+completely wrong. A cached forecast whose series no longer reaches the present is treated as
+expired rather than merely old, since it cannot report a current reading however recently it
+was written.
 
 ## Danger window
 

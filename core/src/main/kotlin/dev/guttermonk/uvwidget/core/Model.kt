@@ -66,6 +66,16 @@ data class UvForecast(
 
     val clearSkyOnly: Boolean get() = source.clearSkyOnly
 
+    /**
+     * Whether [instant] falls inside the sampled range.
+     *
+     * The cache leans on this: a forecast that no longer reaches the present cannot report
+     * a current UV reading, however recently it was written.
+     */
+    fun covers(instant: Instant): Boolean = points.isNotEmpty() &&
+        !instant.isBefore(points.first().time) &&
+        !instant.isAfter(points.last().time)
+
     companion object {
         /** Sorts and de-duplicates before enforcing the ordering invariant. */
         fun of(
