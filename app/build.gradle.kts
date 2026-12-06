@@ -43,10 +43,10 @@ android {
         // behaviour, and none of that can be verified without a device to run it on.
         targetSdk = 35
         // Must increase every release or Android refuses the upgrade.
-        versionCode = 7
+        versionCode = 8
         // Three components so release tags sort and compare predictably — Obtainium and
         // friends read the tag to decide whether an update exists.
-        versionName = "0.2.2"
+        versionName = "0.2.3"
     }
 
     signingConfigs {
@@ -66,10 +66,12 @@ android {
             // failing the build. An unsigned APK will not install — that is the signal.
             signingConfig = signingConfigs.findByName("release")
 
-            // Left off until a release build can actually be run on a device: shrinking a
-            // Glance + kotlinx.serialization app is exactly where silent runtime breakage
-            // hides, and claiming it works untested would be worse than not enabling it.
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+
+            // Code shrinking only. The resource shrinker is a separate decision: Glance
+            // resolves its generated layouts through id tables, and verifying that nothing
+            // is stripped needs a release build actually running on a device.
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
