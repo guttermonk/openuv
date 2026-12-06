@@ -9,6 +9,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -32,6 +33,7 @@ import androidx.glance.text.TextStyle
 import dev.guttermonk.uvwidget.R
 import dev.guttermonk.uvwidget.UvGraph
 import dev.guttermonk.uvwidget.WidgetSnapshot
+import dev.guttermonk.uvwidget.config.ConfigActivity
 import dev.guttermonk.uvwidget.core.Staleness
 import dev.guttermonk.uvwidget.core.ui.WidgetModel
 import dev.guttermonk.uvwidget.core.ui.WindowDay
@@ -72,7 +74,15 @@ private fun Face(snapshot: WidgetSnapshot) {
             .fillMaxSize()
             .background(UvColors.surface)
             .appWidgetBackground()
-            .clickable(actionRunCallback<RefreshAction>())
+            // On the setup face a tap must lead somewhere actionable; refreshing a widget
+            // that has no location configured would do precisely nothing.
+            .clickable(
+                if (snapshot is WidgetSnapshot.NeedsLocation) {
+                    actionStartActivity<ConfigActivity>()
+                } else {
+                    actionRunCallback<RefreshAction>()
+                },
+            )
             .padding(if (compact) 8.dp else 12.dp),
     ) {
         when (snapshot) {
@@ -95,7 +105,10 @@ private fun FullFace(model: WidgetModel.Ready) {
             Spacer(GlanceModifier.width(10.dp))
             Column {
                 Text(
-                    text = model.band.label.uppercase(Locale.getDefault()),
+                    // ROOT, not the device locale: UvBand.label is a hardcoded English
+                    // string, and case-mapping one of those under e.g. Turkish rules is
+                    // simply wrong. It is also the locale read lint rightly objects to.
+                    text = model.band.label.uppercase(Locale.ROOT),
                     style = TextStyle(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,

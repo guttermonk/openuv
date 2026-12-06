@@ -14,4 +14,32 @@
     <string name="needs_location_detail">Open the app to choose one</string>
     <string name="no_window">No danger window</string>
     <string name="tomorrow">tomorrow</string>
+
+    <string name="config_title">UV widget</string>
+
+    <string name="config_location">Location</string>
+    <string name="config_location_fixed">Fixed place</string>
+    <string name="config_location_follow">Follow my location</string>
+    <string name="config_search_label">Search for a city</string>
+    <string name="config_search_hint">Type at least two letters</string>
+    <string name="config_no_matches">No matches</string>
+    <string name="config_selected">Using %1$s</string>
+    <string name="config_none_selected">No place chosen yet</string>
+    <string name="config_follow_explainer">Reads your device\'s last known coarse location. No GPS fix is ever requested, and a fixed place is used whenever none is cached.</string>
+    <string name="config_permission_denied">Location permission denied, so the fixed place is still being used.</string>
+
+    <string name="config_sources">Fallback order</string>
+    <string name="config_sources_explainer">Tried strictly in this order; the first source to answer is the one shown. The sources can disagree by more than two UV points, so the widget always names which one it used.</string>
+    <string name="config_source_primary">primary</string>
+    <string name="config_clear_sky">clear-sky only</string>
+    <string name="config_no_morning">no morning data</string>
+    <string name="config_move_up">Move %1$s earlier in the fallback order</string>
+    <string name="config_move_down">Move %1$s later in the fallback order</string>
+
+    <string name="config_threshold">Protection threshold</string>
+    <string name="config_threshold_value">The danger window covers hours at or above UV %1$s</string>
+    <string name="config_threshold_default_note">3.0 is where the WHO first advises protection.</string>
+
+    <string name="config_save">Save</string>
+    <string name="config_save_blocked">Choose a place, or follow your location, to save</string>
 </resources>

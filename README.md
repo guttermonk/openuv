@@ -15,11 +15,11 @@ of your choosing. No API keys, no accounts, no secrets in the repo.
 | 2. Three source adapters + fixture tests | done |
 | 3. Fallback chain + cache | done |
 | 4. Glance widget (4×2 → 2×1) and 1×1 minimal | done — builds, not yet run on a device |
-| 5. Config activity | next |
-| 6. Adaptive refresh scheduling | |
+| 5. Config activity | done — builds, not yet run on a device |
+| 6. Adaptive refresh scheduling | next |
 
-Until step 5 lands there is no way to choose a location, so both widgets show **Set up**
-unless "follow my location" is enabled and a coarse fix is already cached.
+Refreshing is still only on tap and on whatever the launcher happens to trigger; step 6 adds
+the scheduled updates.
 
 ## Building
 
@@ -132,6 +132,40 @@ that might read two UV points differently.
 
 `updatePeriodMillis` is `0` in both providers. Its floor is 30 minutes, it fires unreliably
 and carries no network guarantee — refreshing is step 6's job, plus tap.
+
+## Configuration
+
+`ConfigActivity` is both the app's entry point and the widget configuration activity. It
+offers:
+
+- **Location** — either a fixed place found through Open-Meteo's key-free geocoding, or
+  "follow my location". Search results show their **timezone**, because that is what
+  distinguishes them: "Denver" returns five real places across four zones, and the one in
+  Pennsylvania is `America/New_York`. The chosen place stores its own zone rather than
+  inheriting the device's, which would compute the window against the wrong day boundary.
+- **Fallback order** — move each source up or down. Caveats are labelled inline, so putting
+  met.no first visibly warns `clear-sky only · no morning data`.
+- **Protection threshold** — UV 1.0 to 8.0 in halves, defaulting to WHO's 3.0.
+
+Changing the location does not need to clear the forecast cache: the cache records the
+coordinates it was fetched for, so a new location already reads as a miss and refetches.
+
+The app-widget result contract matters on API 30 and below, where a provider declaring
+`android:configure` is *required* to confirm placement — the launcher only adds the widget
+once the activity returns `RESULT_OK` with the widget id. From API 31 the providers also
+declare `configuration_optional`, so the widget appears first and this screen becomes a
+reconfiguration step.
+
+### A version pin worth knowing about
+
+The Compose BOM is held at **2026.06.01**. Later releases ship Compose UI 1.12+, which
+declares `minCompileSdk=37`, and 2026.11.01 onwards additionally requires AGP 9.1. Moving
+past this pin means migrating the whole toolchain (AGP 9, Gradle 9, a newer SDK platform in
+`flake.nix`), not bumping a number.
+
+The debug APK is ~15 MB, most of it unshrunk Compose. Enabling R8 for release would cut that
+substantially — see the note on `isMinifyEnabled` in `app/build.gradle.kts` for why it is
+still off.
 
 ## Danger window
 

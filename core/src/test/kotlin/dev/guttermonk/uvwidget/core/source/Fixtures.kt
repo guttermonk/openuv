@@ -17,6 +17,8 @@ internal object Fixtures {
     const val OPEN_METEO_DENVER_WINTER = "open-meteo-denver-winter.json"
     const val CURRENT_UV_INDEX_SYDNEY = "currentuvindex-sydney.json"
     const val MET_NO_SYDNEY = "met-no-sydney.json"
+    const val GEOCODING_DENVER = "geocoding-denver.json"
+    const val GEOCODING_EMPTY = "geocoding-empty.json"
 
     /** The instant all three fixtures were captured at. */
     val capturedAt: Instant = Instant.parse("2026-12-06T03:00:00Z")

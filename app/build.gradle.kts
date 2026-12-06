@@ -46,6 +46,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Needed for the config screen's Compose UI. The widgets themselves only need the
+    // Compose *compiler* plugin above, not this.
+    buildFeatures {
+        compose = true
+    }
+
     sourceSets["main"].java.srcDir("src/main/kotlin")
 }
 
@@ -58,6 +64,12 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.glance.appwidget)
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.activity.compose)
+
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.okhttp)

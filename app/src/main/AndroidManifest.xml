@@ -19,6 +19,23 @@
         android:supportsRtl="true">
 
         <!--
+          Exported because it serves two roles: the app's own entry point, and the widget
+          configuration activity launched by the launcher on behalf of both providers.
+        -->
+        <activity
+            android:name=".config.ConfigActivity"
+            android:exported="true"
+            android:label="@string/config_title">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!--
           Two providers, not two size buckets of one. minWidth/minHeight live in the
           provider's appwidget-info, so a widget declaring a 4x2 minimum can never be
           resized down to a single cell. This also puts both faces in the launcher picker.

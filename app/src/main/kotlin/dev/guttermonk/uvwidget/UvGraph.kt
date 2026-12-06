@@ -8,6 +8,7 @@ import dev.guttermonk.uvwidget.core.UvRepository
 import dev.guttermonk.uvwidget.core.source.CurrentUvIndexSource
 import dev.guttermonk.uvwidget.core.source.InMemoryFailureMemo
 import dev.guttermonk.uvwidget.core.source.MetNoSource
+import dev.guttermonk.uvwidget.core.source.OpenMeteoGeocoder
 import dev.guttermonk.uvwidget.core.source.OpenMeteoSource
 import dev.guttermonk.uvwidget.core.source.SourceChain
 import dev.guttermonk.uvwidget.core.source.UvRequest
@@ -49,9 +50,11 @@ class UvGraph private constructor(private val app: Context) {
 
     private val http by lazy { OkHttpTransport(OkHttpTransport.client(app.cacheDir)) }
     private val forecastStore by lazy { DataStoreForecastStore(app) }
-    private val coarseLocation by lazy { CoarseLocationProvider(app) }
-
     val settings: SettingsStore by lazy { SettingsStore(app) }
+    val coarseLocation: CoarseLocationProvider by lazy { CoarseLocationProvider(app) }
+
+    /** Shares the forecast transport, so it shares the HTTP cache and connection pool. */
+    val geocoder: OpenMeteoGeocoder by lazy { OpenMeteoGeocoder(http) }
 
     suspend fun snapshot(forceRefresh: Boolean = false): WidgetSnapshot {
         val config = settings.read()

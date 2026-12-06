@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -27,6 +28,7 @@ import androidx.glance.text.TextStyle
 import dev.guttermonk.uvwidget.R
 import dev.guttermonk.uvwidget.UvGraph
 import dev.guttermonk.uvwidget.WidgetSnapshot
+import dev.guttermonk.uvwidget.config.ConfigActivity
 import dev.guttermonk.uvwidget.core.Staleness
 import dev.guttermonk.uvwidget.core.ui.WidgetModel
 
@@ -62,7 +64,13 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
             .fillMaxSize()
             .background(UvColors.surface)
             .appWidgetBackground()
-            .clickable(actionRunCallback<RefreshAction>())
+            .clickable(
+                if (snapshot is WidgetSnapshot.NeedsLocation) {
+                    actionStartActivity<ConfigActivity>()
+                } else {
+                    actionRunCallback<RefreshAction>()
+                },
+            )
             .padding(3.dp),
     ) {
         // Two stacked full-size boxes: Glance's Box aligns every child the same way, so an

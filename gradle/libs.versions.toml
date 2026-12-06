@@ -8,6 +8,12 @@ okhttp = "5.2.1"
 datastore = "1.1.7"
 work = "2.10.5"
 androidx-core = "1.17.0"
+# Pinned deliberately. The 2026.08.00 BOM and later ship Compose UI 1.12+, which declares
+# minCompileSdk=37, and the 2026.11.01 BOM additionally requires AGP 9.1. This release is
+# the newest whose Compose UI (1.11.4) and Material3 (1.4.0) both build against compileSdk
+# 36 on AGP 8.13 — moving past it is a toolchain migration, not a version bump.
+compose-bom = "2026.06.01"
+activity-compose = "1.13.0"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -19,6 +25,12 @@ glance-material3 = { module = "androidx.glance:glance-material3", version.ref = 
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
+
+# Versionless: governed by the Compose BOM below.
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
