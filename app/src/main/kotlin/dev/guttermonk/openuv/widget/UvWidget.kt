@@ -208,9 +208,10 @@ private fun FullFace(model: WidgetModel.Ready) {
                         color = UvColors.primaryText,
                     ),
                 )
-                Spacer(GlanceModifier.width(8.dp))
+                Spacer(GlanceModifier.width(6.dp))
                 Text(
-                    text = "peak ${window.peak}",
+                    // Same middot used between every other pair of figures on the face.
+                    text = "· peak ${window.peak}",
                     style = TextStyle(fontSize = 13.sp, color = UvColors.secondaryText),
                 )
             }
