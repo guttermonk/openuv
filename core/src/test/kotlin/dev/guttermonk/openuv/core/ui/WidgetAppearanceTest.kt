@@ -2,6 +2,7 @@ package dev.guttermonk.openuv.core.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WidgetAppearanceTest {
@@ -86,6 +87,48 @@ class WidgetAppearanceTest {
         assertEquals(1f, defaults.effectiveOpacity)
         assertEquals(1f, defaults.effectiveTextScale)
         assertEquals(ResolvedTone.FOLLOW_SYSTEM, defaults.resolvedTextTone)
+    }
+
+    @Test
+    fun `slugs round-trip and are distinct`() {
+        // These are the persisted storage format, so a duplicate or a typo would silently
+        // map a saved setting onto the wrong value or reset it to the default.
+        WidgetBackground.entries.forEach {
+            assertEquals(it, WidgetBackground.fromSlug(it.slug))
+        }
+        WidgetTextTone.entries.forEach {
+            assertEquals(it, WidgetTextTone.fromSlug(it.slug))
+        }
+
+        assertEquals(
+            WidgetBackground.entries.size,
+            WidgetBackground.entries.map { it.slug }.distinct().size,
+        )
+        assertEquals(
+            WidgetTextTone.entries.size,
+            WidgetTextTone.entries.map { it.slug }.distinct().size,
+        )
+    }
+
+    @Test
+    fun `slugs do not depend on the constant names`() {
+        // The point of slugs is that renaming a constant, or R8 obfuscating one, cannot
+        // change what is on disk. Asserting the literals keeps that promise checkable.
+        assertEquals("none", WidgetBackground.NONE.slug)
+        assertEquals("follow-app", WidgetBackground.FOLLOW_APP.slug)
+        assertEquals("light", WidgetBackground.LIGHT.slug)
+        assertEquals("dark", WidgetBackground.DARK.slug)
+
+        assertEquals("automatic", WidgetTextTone.AUTOMATIC.slug)
+        assertEquals("light", WidgetTextTone.LIGHT.slug)
+        assertEquals("dark", WidgetTextTone.DARK.slug)
+    }
+
+    @Test
+    fun `an unknown slug is rejected rather than guessed at`() {
+        assertNull(WidgetBackground.fromSlug("retired-option"))
+        assertNull(WidgetBackground.fromSlug(null))
+        assertNull(WidgetTextTone.fromSlug(""))
     }
 
     @Test

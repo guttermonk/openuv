@@ -69,14 +69,12 @@ class SettingsStore(private val context: Context) {
 
         return UvSettings(
             appearance = WidgetAppearance(
-                // Stored as names rather than ordinals: reordering an enum must not
-                // silently repaint every installed widget.
                 background = prefs[BACKGROUND]
-                    ?.let { name -> WidgetBackground.entries.firstOrNull { it.name == name } }
+                    ?.let { WidgetBackground.fromSlug(it) ?: LEGACY_BACKGROUNDS[it] }
                     ?: WidgetBackground.FOLLOW_APP,
                 opacity = prefs[OPACITY] ?: WidgetAppearance.DEFAULT_OPACITY,
                 textTone = prefs[TEXT_TONE]
-                    ?.let { name -> WidgetTextTone.entries.firstOrNull { it.name == name } }
+                    ?.let { WidgetTextTone.fromSlug(it) ?: LEGACY_TONES[it] }
                     ?: WidgetTextTone.AUTOMATIC,
                 textScale = prefs[TEXT_SCALE] ?: WidgetAppearance.DEFAULT_TEXT_SCALE,
             ),
@@ -112,9 +110,9 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setAppearance(appearance: WidgetAppearance) {
         context.settingsDataStore.edit { prefs ->
-            prefs[BACKGROUND] = appearance.background.name
+            prefs[BACKGROUND] = appearance.background.slug
             prefs[OPACITY] = appearance.opacity
-            prefs[TEXT_TONE] = appearance.textTone.name
+            prefs[TEXT_TONE] = appearance.textTone.slug
             prefs[TEXT_SCALE] = appearance.textScale
         }
     }
@@ -133,6 +131,27 @@ class SettingsStore(private val context: Context) {
     }
 
     private companion object {
+        /**
+         * Appearance settings written by 0.2.0 through 0.2.3, which stored the enum
+         * constant's name. Spelled out as literals rather than read from the enum: doing
+         * the latter would reintroduce the dependency on those names surviving
+         * obfuscation, which is the whole reason for moving to slugs.
+         *
+         * Removable once no install can still be carrying a 0.2.x value.
+         */
+        val LEGACY_BACKGROUNDS = mapOf(
+            "NONE" to WidgetBackground.NONE,
+            "FOLLOW_APP" to WidgetBackground.FOLLOW_APP,
+            "LIGHT" to WidgetBackground.LIGHT,
+            "DARK" to WidgetBackground.DARK,
+        )
+
+        val LEGACY_TONES = mapOf(
+            "AUTOMATIC" to WidgetTextTone.AUTOMATIC,
+            "LIGHT" to WidgetTextTone.LIGHT,
+            "DARK" to WidgetTextTone.DARK,
+        )
+
         val LATITUDE = doublePreferencesKey("latitude")
         val LONGITUDE = doublePreferencesKey("longitude")
         val ZONE = stringPreferencesKey("zone")

@@ -1,19 +1,40 @@
 package dev.guttermonk.openuv.core.ui
 
-/** What the widget's backdrop does. Mirrors the vocabulary Breezy Weather uses. */
-enum class WidgetBackground {
+/**
+ * What the widget's backdrop does. Mirrors the vocabulary Breezy Weather uses.
+ *
+ * [slug] is the persisted form, as with [dev.guttermonk.openuv.core.SourceId]. Storing the
+ * constant's own name would make the storage format depend on the identifier surviving
+ * both renaming in source and obfuscation by R8 — neither of which fails loudly. It just
+ * stops matching, and every stored setting quietly reverts to its default.
+ */
+enum class WidgetBackground(val slug: String) {
     /** Fully transparent: the wallpaper shows through and [WidgetAppearance.opacity] is moot. */
-    NONE,
+    NONE("none"),
 
     /** Light or dark according to the system theme, like the rest of the app. */
-    FOLLOW_APP,
+    FOLLOW_APP("follow-app"),
 
-    LIGHT,
-    DARK,
+    LIGHT("light"),
+    DARK("dark"),
+    ;
+
+    companion object {
+        fun fromSlug(slug: String?): WidgetBackground? = entries.firstOrNull { it.slug == slug }
+    }
 }
 
 /** Which way the text leans. `AUTOMATIC` is derived from the background. */
-enum class WidgetTextTone { AUTOMATIC, LIGHT, DARK }
+enum class WidgetTextTone(val slug: String) {
+    AUTOMATIC("automatic"),
+    LIGHT("light"),
+    DARK("dark"),
+    ;
+
+    companion object {
+        fun fromSlug(slug: String?): WidgetTextTone? = entries.firstOrNull { it.slug == slug }
+    }
+}
 
 data class WidgetAppearance(
     val background: WidgetBackground = WidgetBackground.FOLLOW_APP,
