@@ -256,7 +256,9 @@ internal fun CompactFace(model: WidgetModel.Ready) {
                 style = TextStyle(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = UvColors.primaryText,
+                    // Dimmed once the window has closed, matching the 1x1: at full
+                    // strength a time reads as something still ahead.
+                    color = if (endedAt != null) UvColors.muted else UvColors.primaryText,
                 ),
             )
 

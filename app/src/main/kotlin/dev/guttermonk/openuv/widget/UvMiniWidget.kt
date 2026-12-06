@@ -140,7 +140,14 @@ private fun MiniReady(model: WidgetModel.Ready) {
             style = TextStyle(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = UvColors.primaryText,
+                // Dimmed once the window has closed. There is no room for "ended" at this
+                // size, so the hours have to carry that themselves — at full strength they
+                // read as a window still to come.
+                color = if (model.todayEndedAt != null) {
+                    UvColors.muted
+                } else {
+                    UvColors.primaryText
+                },
             ),
         )
 
