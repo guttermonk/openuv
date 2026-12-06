@@ -53,6 +53,15 @@ data class WidgetRows(
     val peakAverage: Boolean = true,
     val tomorrow: Boolean = true,
     val footer: Boolean = true,
+    /**
+     * The order a face draws these in.
+     *
+     * Holds every optional row, shown or not, so that hiding one and showing it again puts
+     * it back where it was rather than at the end. Read through [ordered], which repairs a
+     * stored list that has gone stale — a row added in a later version would otherwise
+     * simply never be drawn.
+     */
+    val order: List<Row> = Row.OPTIONAL,
 ) {
     /**
      * Roughly what these rows occupy at 100%, in dp, for a face whose line heights are
@@ -75,6 +84,40 @@ data class WidgetRows(
     /** How many optional rows are on. The number is excluded: it is never a choice. */
     val shown: Int get() = Row.OPTIONAL.count(::shows)
 
+    /**
+     * [order], repaired: every optional row exactly once and nothing else.
+     *
+     * Stored orders outlive the code that wrote them. A duplicate, a row retired since, or
+     * one added since all have to resolve to something drawable, and dropping a row because
+     * an old list did not mention it would be the worst of the available failures — the
+     * widget would simply stop showing it with no setting to explain why.
+     */
+    fun ordered(): List<Row> =
+        order.distinct().filter { it in Row.OPTIONAL } + Row.OPTIONAL.filterNot { it in order }
+
+    /** Visible rows, in the order the user put them in. What a face iterates to draw. */
+    fun visible(): List<Row> = ordered().filter(::shows)
+
+    /**
+     * Moves one row within [subset], leaving every row outside it where it was.
+     *
+     * The subset is what a face offers, which is not always all six — the 1x1 shows three.
+     * Reordering those three must not disturb where the other rows sit for the faces that
+     * do draw them, since all of this comes out of one list.
+     */
+    fun movedWithin(subset: Set<Row>, from: Int, to: Int): WidgetRows {
+        val full = ordered()
+        val slots = full.indices.filter { full[it] in subset }
+        val members = slots.map { full[it] }.toMutableList()
+        if (from !in members.indices) return this
+
+        members.add(to.coerceIn(0, members.size - 1), members.removeAt(from))
+
+        val rebuilt = full.toMutableList()
+        slots.forEachIndexed { slot, position -> rebuilt[position] = members[slot] }
+        return copy(order = rebuilt)
+    }
+
     fun with(row: Row, on: Boolean): WidgetRows = when (row) {
         // Silently ignored rather than rejected: the number is drawn by every face
         // unconditionally, so there is no state here for a caller to set.
@@ -87,8 +130,13 @@ data class WidgetRows(
         Row.FOOTER -> copy(footer = on)
     }
 
-    /** Per-row `and`. Used to carry a user's old choices into a narrower set of defaults. */
-    infix fun and(other: WidgetRows): WidgetRows = WidgetRows(
+    /**
+     * Per-row `and`. Used to carry a user's old choices into a narrower set of defaults.
+     *
+     * `copy` rather than a fresh instance so the receiver's [order] survives: this combines
+     * which rows are on, and has no business rearranging them.
+     */
+    infix fun and(other: WidgetRows): WidgetRows = copy(
         band = band && other.band,
         advice = advice && other.advice,
         window = window && other.window,

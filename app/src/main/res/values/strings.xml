@@ -115,6 +115,11 @@
     <string name="config_show_note">Turning a row off frees room, so the rest can be larger.</string>
     <!-- %1$d is the widget's row limit. -->
     <string name="config_show_cap_note">This widget has room for %1$d of these rows, so turn one off to free a slot. Showing fewer than the limit lets the rest grow larger.</string>
+    <string name="config_rows_reorder_note">Drag the handle to the left of a row to change the order it appears in.</string>
+    <string name="config_rows_large_note">The band name is the exception: on this widget it sits beside the UV number rather than on a line of its own, so its position here has no effect. The window times and the peak share a line, and whichever you put first decides where that line goes.</string>
+    <!-- %1$s is a row's name, e.g. "Protection advice". -->
+    <string name="config_row_move_up">Move %1$s up</string>
+    <string name="config_row_move_down">Move %1$s down</string>
     <string name="config_row_number">UV number</string>
     <string name="config_row_band">Band name (LOW, HIGH)</string>
     <string name="config_row_advice">Protection advice</string>

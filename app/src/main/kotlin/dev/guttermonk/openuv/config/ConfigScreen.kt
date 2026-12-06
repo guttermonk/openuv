@@ -3,6 +3,7 @@ package dev.guttermonk.openuv.config
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,17 +30,26 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.LaunchedEffect
 import dev.guttermonk.openuv.R
 import dev.guttermonk.openuv.core.SourceId
@@ -388,18 +398,22 @@ private fun WidgetsTab(
     // Only rows this face can draw. A greyed-out "Protection advice" on the 1x1 would be
     // honest about the limit but useless as a control, and one cell cannot show that line
     // at any size — it is absent, not merely crowded out.
-    WidgetRows.Row.OPTIONAL.filter { it in face.optional }.forEach { row ->
-        RowToggle(
-            label = rowLabel(row),
-            checked = rows.shows(row),
-            enabled = face.canEnable(rows, row),
-            onToggle = {
-                onChange { current ->
-                    current.mapFace(face) { it.copy(rows = rows.with(row, !rows.shows(row))) }
-                }
-            },
-        )
-    }
+    ReorderableRows(
+        items = rows.ordered().filter { it in face.optional },
+        isShown = rows::shows,
+        canEnable = { face.canEnable(rows, it) },
+        onToggle = { row ->
+            onChange { current ->
+                current.mapFace(face) { it.copy(rows = rows.with(row, !rows.shows(row))) }
+            }
+        },
+        onMove = { from, to ->
+            onChange { current ->
+                current.mapFace(face) { it.copy(rows = rows.movedWithin(face.optional, from, to)) }
+            }
+        },
+    )
+    Hint(stringResource(R.string.config_rows_reorder_note))
     Hint(
         if (cap == null) {
             stringResource(R.string.config_show_note)
@@ -407,6 +421,10 @@ private fun WidgetsTab(
             stringResource(R.string.config_show_cap_note, cap)
         },
     )
+    if (face == WidgetFace.LARGE) {
+        // Said here rather than discovered by dragging it and seeing nothing happen.
+        Hint(stringResource(R.string.config_rows_large_note))
+    }
 
     Section(stringResource(R.string.config_text_size))
     val requested = appearance.textScaleFor(face)
@@ -468,28 +486,152 @@ private fun rowLabel(row: WidgetRows.Row): Int = when (row) {
 }
 
 /**
- * One row's visibility. The whole line toggles, not just the switch — a 40dp target in a
- * list of six is needlessly fiddly.
+ * The row list: toggle by tapping, reorder by dragging the handle.
  *
- * [enabled] false means the face's cap is reached. Disabled rather than silently ignoring
- * the tap, and the heading above carries the count that explains why.
+ * A plain Column rather than a lazy list — there are at most six items and they are all on
+ * screen, so the usual reason to go lazy does not apply and a fixed set makes the drag
+ * arithmetic simple. Rows shift by whole heights as the dragged one passes them, and the
+ * move is committed once on release rather than on every frame.
+ *
+ * Dragging starts on the handle alone, not on a long press anywhere. The list sits inside
+ * a vertically scrolling screen, and a long-press drag would spend its first moments
+ * indistinguishable from a scroll.
+ */
+@Composable
+private fun ReorderableRows(
+    items: List<WidgetRows.Row>,
+    isShown: (WidgetRows.Row) -> Boolean,
+    canEnable: (WidgetRows.Row) -> Boolean,
+    onToggle: (WidgetRows.Row) -> Unit,
+    onMove: (Int, Int) -> Unit,
+) {
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    var dragDelta by remember { mutableFloatStateOf(0f) }
+    var rowHeight by remember { mutableIntStateOf(0) }
+
+    fun targetOf(from: Int): Int = (from + slotsMoved(dragDelta, rowHeight))
+        .coerceIn(0, items.lastIndex)
+
+    Column {
+        items.forEachIndexed { index, row ->
+            val held = dragging == index
+            // Everything the dragged row has passed over steps the other way, so the gap
+            // it will land in is visible before the finger lifts.
+            val shift = dragging?.let { from ->
+                when {
+                    held -> dragDelta
+                    from < index && index <= targetOf(from) -> -rowHeight.toFloat()
+                    from > index && index >= targetOf(from) -> rowHeight.toFloat()
+                    else -> 0f
+                }
+            } ?: 0f
+
+            RowToggle(
+                label = rowLabel(row),
+                checked = isShown(row),
+                enabled = canEnable(row),
+                held = held,
+                onToggle = { onToggle(row) },
+                onMoveBy = { steps ->
+                    onMove(index, (index + steps).coerceIn(0, items.lastIndex))
+                },
+                onDrag = { amount ->
+                    if (dragging == null) {
+                        dragging = index
+                        dragDelta = 0f
+                    }
+                    dragDelta += amount
+                },
+                onDragEnd = {
+                    dragging?.let { from ->
+                        val to = targetOf(from)
+                        if (to != from) onMove(from, to)
+                    }
+                    dragging = null
+                    dragDelta = 0f
+                },
+                modifier = Modifier
+                    .onSizeChanged { if (it.height > 0) rowHeight = it.height }
+                    .zIndex(if (held) 1f else 0f)
+                    .graphicsLayer { translationY = shift },
+            )
+        }
+    }
+}
+
+/** How many places a drag of [delta] has carried a row, at [rowHeight] pixels each. */
+private fun slotsMoved(delta: Float, rowHeight: Int): Int =
+    if (rowHeight <= 0) 0 else (delta / rowHeight).roundToInt()
+
+/**
+ * One row: a drag handle, its name, and its switch.
+ *
+ * The whole line toggles, not just the switch — a 40dp target in a list of six is
+ * needlessly fiddly. [enabled] false means the face's cap is reached; disabled rather than
+ * silently ignoring the tap, with the heading above carrying the count that explains why.
+ *
+ * Reordering is also offered as accessibility actions, since a drag handle is unusable
+ * with a screen reader.
  */
 @Composable
 private fun RowToggle(
     label: Int,
     checked: Boolean,
     enabled: Boolean,
+    held: Boolean,
     onToggle: () -> Unit,
+    onMoveBy: (Int) -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val name = stringResource(label)
+    val moveUp = stringResource(R.string.config_row_move_up, name)
+    val moveDown = stringResource(R.string.config_row_move_down, name)
+
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(moveUp) { onMoveBy(-1); true },
+                    CustomAccessibilityAction(moveDown) { onMoveBy(1); true },
+                )
+            }
             .clickable(enabled = enabled, onClick = onToggle)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(label),
+            text = "≡",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (held) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier
+                // Padding rather than a bare glyph: this is the only part of the row that
+                // starts a drag, so it needs a finger-sized area of its own.
+                .padding(end = 16.dp, top = 8.dp, bottom = 8.dp)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragEnd = onDragEnd,
+                        onDragCancel = onDragEnd,
+                        onDrag = { change, amount ->
+                            // Consumed so the surrounding vertical scroll does not also
+                            // act on it and carry the screen away under the finger.
+                            change.consume()
+                            onDrag(amount.y)
+                        },
+                    )
+                }
+                // The glyph itself is decorative; the move actions above are what a screen
+                // reader should find.
+                .semantics { contentDescription = "" },
+        )
+        Text(
+            text = name,
             style = MaterialTheme.typography.bodyLarge,
             color = if (enabled) {
                 MaterialTheme.colorScheme.onSurface

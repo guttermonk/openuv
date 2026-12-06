@@ -192,7 +192,10 @@ was written.
 Rows are configured **per widget**, because a single shared list could only ever be honoured
 by the largest — a global switch reading "Protection advice: on" while the 1×1 quietly
 ignored it was worse than not offering the choice at all. Each one's defaults are what it has
-always drawn, so nothing changes until you change it.
+always drawn, so nothing changes until you change it. Rows can also be **dragged into any
+order**, which the compact and minimal faces honour exactly; on the large face the band name
+sits beside the number rather than on a line of its own, and the window times share a line
+with the peak, so those two positions are the only ones it cannot take literally.
 
 The caps are what make that safe. Rows differ in height, so a count is only a proxy — but it
 is the one you can see and reason about, and it keeps the result legible rather than fitting

@@ -29,6 +29,7 @@ import dev.guttermonk.openuv.WidgetSnapshot
 import dev.guttermonk.openuv.core.Staleness
 import dev.guttermonk.openuv.core.ui.WidgetFace
 import dev.guttermonk.openuv.core.ui.WidgetModel
+import dev.guttermonk.openuv.core.ui.WidgetRows
 import dev.guttermonk.openuv.work.RefreshScheduler
 import java.util.Locale
 
@@ -133,48 +134,53 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Headline(model, size = 28, style = style)
 
-        // Directly under the number, where it reads as naming the figure above it. ROOT
-        // rather than the device locale: the label is a hardcoded English string.
-        if (style.rows.band) Text(
-            text = model.band.label.uppercase(Locale.ROOT),
-            style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
-            maxLines = 1,
-        )
-
-        // Hour-rounded and rounded outward: at this size there is no room for 08:34, and
-        // under-reporting the window would be the one error that actually burns someone.
-        if (style.rows.window) Text(
-            text = when {
-                todayWindow != null -> todayWindow.compact
-                // A word rather than a dash: a dash reads as missing data instead of as a
-                // day that needs no protection, and the two are not the same answer.
-                model.todaySafe -> context.getString(R.string.no_window_short)
-                else -> context.getString(R.string.no_forecast_short)
-            },
-            style = TextStyle(
-                fontSize = style.sp(14),
-                fontWeight = FontWeight.Medium,
-                // Dimmed once the window has closed. There is no room for "ended" at this
-                // size, so the hours have to carry that themselves — at full strength they
-                // read as a window still to come.
-                color = if (model.todayEndedAt != null) {
-                    style.muted
-                } else {
-                    style.primaryText
-                },
-            ),
-            // One cell has room for three lines and no more. A wrap here would push the
-            // peak line out of the widget.
-            maxLines = 1,
-        )
-
-        if (style.rows.peakAverage) {
-            model.todayPeak?.let { peak ->
-                Text(
-                    text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
-                    style = TextStyle(fontSize = style.sp(12), color = style.secondaryText),
+        // Drawn in the order the user arranged, not the order they are written here.
+        style.rows.visible().forEach { row ->
+            when (row) {
+                // ROOT rather than the device locale: the label is a hardcoded English
+                // string, and case-mapping one of those under Turkish rules is wrong.
+                WidgetRows.Row.BAND -> Text(
+                    text = model.band.label.uppercase(Locale.ROOT),
+                    style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
                     maxLines = 1,
                 )
+
+                // Hour-rounded and rounded outward: at this size there is no room for
+                // 08:34, and under-reporting the window is the one error that burns.
+                WidgetRows.Row.WINDOW -> Text(
+                    text = when {
+                        todayWindow != null -> todayWindow.compact
+                        // A word rather than a dash: a dash reads as missing data instead
+                        // of a day needing no protection, and those differ.
+                        model.todaySafe -> context.getString(R.string.no_window_short)
+                        else -> context.getString(R.string.no_forecast_short)
+                    },
+                    style = TextStyle(
+                        fontSize = style.sp(14),
+                        fontWeight = FontWeight.Medium,
+                        // Dimmed once the window has closed. There is no room for "ended"
+                        // at this size, so the hours carry that themselves — at full
+                        // strength they read as a window still to come.
+                        color = if (model.todayEndedAt != null) {
+                            style.muted
+                        } else {
+                            style.primaryText
+                        },
+                    ),
+                    // A wrap here would push the row below out of the widget.
+                    maxLines = 1,
+                )
+
+                WidgetRows.Row.PEAK_AVERAGE -> model.todayPeak?.let { peak ->
+                    Text(
+                        text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
+                        style = TextStyle(fontSize = style.sp(12), color = style.secondaryText),
+                        maxLines = 1,
+                    )
+                }
+
+                // One cell has no room for these, so the face does not offer them.
+                else -> Unit
             }
         }
     }

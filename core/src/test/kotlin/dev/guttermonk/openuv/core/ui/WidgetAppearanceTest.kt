@@ -392,6 +392,94 @@ class WidgetAppearanceTest {
     }
 
     @Test
+    fun `rows are drawn in the order they were put in`() {
+        val reversed = WidgetRows(order = WidgetRows.Row.OPTIONAL.reversed())
+
+        assertEquals(WidgetRows.Row.OPTIONAL.reversed(), reversed.visible())
+    }
+
+    @Test
+    fun `hiding a row and showing it again puts it back where it was`() {
+        // The order holds every row, shown or not, precisely so this works. Storing only
+        // the visible ones would send a row to the end each time it was switched back on.
+        val start = WidgetRows()
+        val without = start.with(WidgetRows.Row.WINDOW, false)
+        val restored = without.with(WidgetRows.Row.WINDOW, true)
+
+        assertEquals(start.visible(), restored.visible())
+    }
+
+    @Test
+    fun `a stored order is repaired rather than trusted`() {
+        // Preferences outlive the code that wrote them: a duplicate, a row retired since,
+        // or one added since all have to resolve to something every face can draw.
+        val damaged = WidgetRows(
+            order = listOf(
+                WidgetRows.Row.FOOTER,
+                WidgetRows.Row.FOOTER,
+                WidgetRows.Row.NUMBER,
+            ),
+        )
+
+        assertEquals(WidgetRows.Row.OPTIONAL.size, damaged.ordered().size)
+        assertEquals(WidgetRows.Row.OPTIONAL.toSet(), damaged.ordered().toSet())
+        assertEquals(WidgetRows.Row.FOOTER, damaged.ordered().first(), "kept what it could")
+    }
+
+    @Test
+    fun `an empty stored order falls back to the written one`() {
+        assertEquals(WidgetRows.Row.OPTIONAL, WidgetRows(order = emptyList()).ordered())
+    }
+
+    @Test
+    fun `moving a row within one face leaves the other faces undisturbed`() {
+        // All three faces' orders come out of one list, so reordering the 1x1's three rows
+        // must not shuffle the rows only the 4x2 draws.
+        val subset = WidgetFace.MINI.optional
+        val moved = WidgetRows().movedWithin(subset, from = 0, to = 2)
+
+        val outsiders = WidgetRows.Row.OPTIONAL.filterNot { it in subset }
+        assertEquals(outsiders, moved.ordered().filterNot { it in subset })
+
+        // And the subset itself really did reorder.
+        assertEquals(
+            listOf(WidgetRows.Row.WINDOW, WidgetRows.Row.PEAK_AVERAGE, WidgetRows.Row.BAND),
+            moved.ordered().filter { it in subset },
+        )
+    }
+
+    @Test
+    fun `a move out of range is ignored rather than throwing`() {
+        val rows = WidgetRows()
+
+        assertEquals(rows.ordered(), rows.movedWithin(WidgetFace.MINI.optional, 9, 0).ordered())
+        // A target past the end clamps, which is what a drag past the last row means.
+        assertEquals(
+            WidgetRows.Row.BAND,
+            rows.movedWithin(WidgetFace.MINI.optional, 0, 99).ordered().last { it in WidgetFace.MINI.optional },
+        )
+    }
+
+    @Test
+    fun `carrying old settings over does not rearrange anything`() {
+        // `and` combines which rows are on. Rearranging them while doing it would silently
+        // undo a layout on upgrade.
+        val arranged = WidgetRows(order = WidgetRows.Row.OPTIONAL.reversed())
+
+        assertEquals(arranged.ordered(), (arranged and WidgetRows()).ordered())
+    }
+
+    @Test
+    fun `normalising keeps the order it was given`() {
+        val arranged = WidgetRows(order = WidgetRows.Row.OPTIONAL.reversed())
+
+        assertEquals(
+            arranged.ordered(),
+            WidgetFace.LARGE.normalize(arranged).ordered(),
+        )
+    }
+
+    @Test
     fun `the background fills its cell until asked not to`() {
         // The default has to leave every existing widget looking exactly as it did, so a
         // zero inset and an unset radius are the only defensible starting point.

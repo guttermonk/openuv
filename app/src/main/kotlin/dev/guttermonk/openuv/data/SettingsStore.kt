@@ -131,11 +131,25 @@ class SettingsStore(private val context: Context) {
         return FaceSettings(
             // Normalised on the way out as well as in, so a set stored under different caps
             // cannot reach a face that has no room for it.
-            rows = face.normalize(rows),
+            rows = face.normalize(rows.copy(order = decodeRowOrder(prefs[orderKey(face)]))),
             textScale = prefs[scaleKey(face)]
                 ?: prefs[LEGACY_TEXT_SCALE]
                 ?: WidgetAppearance.DEFAULT_TEXT_SCALE,
         )
+    }
+
+    /**
+     * A stored row order, as slugs.
+     *
+     * Unrecognised entries are dropped and missing ones appended by [WidgetRows.ordered],
+     * so a list written by a version with a different set of rows still resolves to
+     * something every face can draw.
+     */
+    private fun decodeRowOrder(encoded: String?): List<WidgetRows.Row> {
+        if (encoded.isNullOrBlank()) return WidgetRows.Row.OPTIONAL
+        return encoded.split(',').mapNotNull { slug ->
+            WidgetRows.Row.OPTIONAL.firstOrNull { it.slug == slug.trim() }
+        }
     }
 
     /**
@@ -195,6 +209,7 @@ class SettingsStore(private val context: Context) {
             WidgetFace.entries.forEach { face ->
                 val rows = appearance.rowsFor(face)
                 prefs[scaleKey(face)] = appearance.settings(face).textScale
+                prefs[orderKey(face)] = rows.ordered().joinToString(",") { it.slug }
                 WidgetRows.Row.OPTIONAL.forEach { row ->
                     prefs[rowKey(face, row)] = rows.shows(row)
                 }
@@ -224,6 +239,8 @@ class SettingsStore(private val context: Context) {
             booleanPreferencesKey("row_${face.slug}_${row.slug}")
 
         fun scaleKey(face: WidgetFace) = floatPreferencesKey("text_scale_${face.slug}")
+
+        fun orderKey(face: WidgetFace) = stringPreferencesKey("row_order_${face.slug}")
 
         /**
          * Appearance settings written by 0.2.0 through 0.2.3, which stored the enum
