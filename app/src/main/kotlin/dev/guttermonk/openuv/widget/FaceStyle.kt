@@ -39,6 +39,8 @@ internal data class FaceStyle(
     val insetBottom: Dp,
     /** `null` leaves the corners to the launcher, which is the default. */
     val cornerRadius: Dp?,
+    /** Room between the background and the text, already resolved for this face. */
+    val contentPadding: Dp,
     val scale: Float,
     /**
      * Which rows to draw: the user's choice for this face, already normalised against what
@@ -83,6 +85,7 @@ internal data class FaceStyle(
             // Counted here too, so the figure the settings screen quotes is the one the
             // widget will draw at rather than the one it would draw at with no margin.
             verticalPaddingDp = appearance.verticalPadding,
+            paddingFactor = appearance.padding.factor,
         )
 
         /**
@@ -100,6 +103,7 @@ internal data class FaceStyle(
             rows = appearance.rowsFor(face),
             requested = appearance.textScaleFor(face),
             fontScale = fontScale,
+            paddingFactor = appearance.padding.factor,
         )
 
         /**
@@ -128,6 +132,7 @@ internal data class FaceStyle(
                 fontScale = fontScale,
                 availableDp = availableDp,
                 verticalPaddingDp = appearance.verticalPadding,
+                paddingFactor = appearance.padding.factor,
             )
             val scale = layout.scale
 
@@ -171,6 +176,9 @@ internal data class FaceStyle(
                 insetTop = (appearance.insetTop * keep).dp,
                 insetBottom = (appearance.insetBottom * keep).dp,
                 cornerRadius = appearance.effectiveCornerRadius?.dp,
+                contentPadding = FaceGeometry
+                    .containerPaddingDp(face, appearance.padding.factor)
+                    .dp,
                 scale = scale,
                 rows = rows,
             )

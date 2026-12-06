@@ -100,6 +100,63 @@ class FaceGeometryTest {
     }
 
     @Test
+    fun `normal padding is exactly what every face drew before it was adjustable`() {
+        // The default has to be invisible. These are the figures each face had hardcoded.
+        assertEquals(12f, FaceGeometry.containerPaddingDp(WidgetFace.LARGE))
+        assertEquals(8f, FaceGeometry.containerPaddingDp(WidgetFace.COMPACT))
+        assertEquals(3f, FaceGeometry.containerPaddingDp(WidgetFace.MINI))
+
+        assertEquals(WidgetPadding.NORMAL, WidgetAppearance().padding)
+        assertEquals(1f, WidgetPadding.NORMAL.factor)
+    }
+
+    @Test
+    fun `tightening the padding buys text size back`() {
+        // The reason it is adjustable: on the 2x1 this padding is about a fifth of what
+        // the face needs, so it is a real lever on how large the text can be.
+        val face = WidgetFace.COMPACT
+        val rows = face.defaults
+        val margin = 2 * ICON_MATCHING_INSET
+
+        val previous = WidgetPadding.entries.map { padding ->
+            FaceGeometry.drawnScale(
+                face = face,
+                rows = rows,
+                requested = 1f,
+                verticalPaddingDp = margin,
+                paddingFactor = padding.factor,
+            )
+        }
+
+        // Listed loosest-last, so each step up in padding costs type.
+        previous.zipWithNext().forEach { (tighter, looser) ->
+            assertTrue(tighter > looser, "padding should cost type: $tighter then $looser")
+        }
+    }
+
+    @Test
+    fun `padding counts against the budget wherever it is asked about`() {
+        // contentDp, layout and maxVerticalPadding all have to agree, or the settings
+        // screen quotes one number and the widget draws another.
+        WidgetFace.entries.forEach { face ->
+            val none = FaceGeometry.contentDp(face, face.defaults, paddingFactor = 0f)
+            val normal = FaceGeometry.contentDp(face, face.defaults, paddingFactor = 1f)
+
+            assertEquals(
+                2 * FaceGeometry.containerPaddingDp(face),
+                normal - none,
+                absoluteTolerance = TOLERANCE,
+                "$face padding is not counted consistently",
+            )
+            assertTrue(
+                FaceGeometry.maxVerticalPadding(face, face.defaults, 1f, paddingFactor = 0f) >
+                    FaceGeometry.maxVerticalPadding(face, face.defaults, 1f, paddingFactor = 1f),
+                "$face should afford a larger margin with no inner padding",
+            )
+        }
+    }
+
+    @Test
     fun `a margin shrinks the text past the floor automatic fitting stops at`() {
         // The two floors are different on purpose. Rows competing for a cell stop at
         // MIN_TEXT_SCALE, because capping the rows was the better answer there. A margin

@@ -57,6 +57,7 @@ import dev.guttermonk.openuv.core.source.GeoPlace
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
 import dev.guttermonk.openuv.core.ui.WidgetFace
+import dev.guttermonk.openuv.core.ui.WidgetPadding
 import dev.guttermonk.openuv.core.ui.WidgetRows
 import dev.guttermonk.openuv.core.ui.WidgetTextTone
 import dev.guttermonk.openuv.widget.FaceStyle
@@ -307,6 +308,18 @@ private fun AppearanceTab(
             if (pinned) R.string.config_offset_y_pinned else R.string.config_offset_y_note,
         ),
     )
+
+    // Right below the background size, because the two do the same thing from opposite
+    // sides: one holds the background back from the cell, the other holds the text back
+    // from the background. Both come out of the height the text has to work with.
+    Section(stringResource(R.string.config_inner_padding))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PaddingChoice(R.string.config_padding_none, WidgetPadding.NONE, appearance, onChange)
+        PaddingChoice(R.string.config_padding_tight, WidgetPadding.TIGHT, appearance, onChange)
+        PaddingChoice(R.string.config_padding_normal, WidgetPadding.NORMAL, appearance, onChange)
+        PaddingChoice(R.string.config_padding_roomy, WidgetPadding.ROOMY, appearance, onChange)
+    }
+    Hint(stringResource(R.string.config_inner_padding_note))
 
     Section(stringResource(R.string.config_corner_radius))
     val radius = appearance.effectiveCornerRadius
@@ -680,6 +693,20 @@ private fun BackgroundChoice(
     FilterChip(
         selected = appearance.background == value,
         onClick = { onChange { it.copy(background = value) } },
+        label = { Text(stringResource(label)) },
+    )
+}
+
+@Composable
+private fun PaddingChoice(
+    label: Int,
+    value: WidgetPadding,
+    appearance: WidgetAppearance,
+    onChange: ((WidgetAppearance) -> WidgetAppearance) -> Unit,
+) {
+    FilterChip(
+        selected = appearance.padding == value,
+        onClick = { onChange { it.copy(padding = value) } },
         label = { Text(stringResource(label)) },
     )
 }

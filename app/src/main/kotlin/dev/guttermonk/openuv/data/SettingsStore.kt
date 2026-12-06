@@ -14,6 +14,7 @@ import dev.guttermonk.openuv.core.ui.FaceSettings
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
 import dev.guttermonk.openuv.core.ui.WidgetFace
+import dev.guttermonk.openuv.core.ui.WidgetPadding
 import dev.guttermonk.openuv.core.ui.WidgetRows
 import dev.guttermonk.openuv.core.ui.WidgetTextTone
 import java.time.ZoneId
@@ -101,6 +102,7 @@ class SettingsStore(private val context: Context) {
                 // Absent means "leave the corners to the launcher", which is both the
                 // default and what choosing it again writes — by removing the key.
                 cornerRadius = prefs[CORNER_RADIUS],
+                padding = WidgetPadding.fromSlug(prefs[PADDING]) ?: WidgetPadding.NORMAL,
             ),
             fixedLocation = location,
             followDeviceLocation = prefs[FOLLOW_LOCATION] ?: false,
@@ -195,6 +197,7 @@ class SettingsStore(private val context: Context) {
             prefs[BACKGROUND] = appearance.background.slug
             prefs[OPACITY] = appearance.opacity
             prefs[TEXT_TONE] = appearance.textTone.slug
+            prefs[PADDING] = appearance.padding.slug
             prefs[INSET_X] = appearance.insetX
             prefs[INSET_Y] = appearance.insetY
             prefs[OFFSET_Y] = appearance.offsetY
@@ -277,6 +280,7 @@ class SettingsStore(private val context: Context) {
         val INSET_Y = floatPreferencesKey("background_inset_y")
         val OFFSET_Y = floatPreferencesKey("background_offset_y")
         val CORNER_RADIUS = floatPreferencesKey("corner_radius")
+        val PADDING = stringPreferencesKey("content_padding")
         /**
          * Rows and text size as 0.3.x stored them: one set shared by all three widgets.
          * Read only, to seed a face that has nothing of its own — see [decodeFace].

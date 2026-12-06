@@ -117,7 +117,7 @@ internal fun UvFace(
     val style = FaceStyle.of(snapshot.appearance, face, availableDp, fontScale)
     val compact = face != WidgetFace.LARGE
 
-    WidgetSurface(style, snapshot, contentPadding = if (compact) 8.dp else 12.dp) {
+    WidgetSurface(style, snapshot, contentPadding = style.contentPadding) {
         when (snapshot) {
             is WidgetSnapshot.NeedsLocation -> SetupFace(style)
             is WidgetSnapshot.Ready -> when (val model = snapshot.model) {

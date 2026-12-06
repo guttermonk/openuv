@@ -24,6 +24,29 @@ enum class WidgetBackground(val slug: String) {
     }
 }
 
+/**
+ * How much room a face leaves between its background and its text.
+ *
+ * A multiplier on each face's own padding rather than one figure in dp, because the three
+ * do not start from the same place — 3dp a side on the 1x1 against 12 on the 4x2 — and a
+ * single absolute value would flatten that. [NORMAL] leaves every face exactly as it was.
+ *
+ * Worth adjusting because this padding competes with the text for the same height: on the
+ * 2x1 it is 16 of the 76dp the face needs, more than two of its four lines.
+ */
+enum class WidgetPadding(val slug: String, val factor: Float) {
+    /** Text to the edge of the background. Buys the most room, looks the tightest. */
+    NONE("none", 0f),
+    TIGHT("tight", 0.5f),
+    NORMAL("normal", 1f),
+    ROOMY("roomy", 1.5f),
+    ;
+
+    companion object {
+        fun fromSlug(slug: String?): WidgetPadding? = entries.firstOrNull { it.slug == slug }
+    }
+}
+
 /** Which way the text leans. `AUTOMATIC` is derived from the background. */
 enum class WidgetTextTone(val slug: String) {
     AUTOMATIC("automatic"),
@@ -373,6 +396,8 @@ data class WidgetAppearance(
      * side effect of the setting appearing.
      */
     val cornerRadius: Float? = null,
+    /** Room between the background and the text. Competes with the text for height. */
+    val padding: WidgetPadding = WidgetPadding.NORMAL,
 ) {
     fun settings(face: WidgetFace): FaceSettings = when (face) {
         WidgetFace.LARGE -> large

@@ -61,11 +61,28 @@ object FaceGeometry {
         WidgetFace.MINI -> MINI_LINES
     }
 
-    /** Padding, plus the gap under the large face's header. */
-    private fun padding(face: WidgetFace): Float = when (face) {
-        WidgetFace.LARGE -> 30f
-        WidgetFace.COMPACT -> 16f
-        WidgetFace.MINI -> 6f
+    /**
+     * The gap a face leaves between its background and its text, per side, at
+     * [WidgetPadding.NORMAL].
+     *
+     * The three differ because they have very different room to give: 3dp reads as a
+     * margin on one cell, where 3dp on a 4x2 would read as a mistake.
+     */
+    fun containerPaddingDp(face: WidgetFace, factor: Float = 1f): Float = factor * when (face) {
+        WidgetFace.LARGE -> 12f
+        WidgetFace.COMPACT -> 8f
+        WidgetFace.MINI -> 3f
+    }
+
+    /**
+     * Fixed vertical space a face spends on something other than padding or a row.
+     *
+     * Only the large face has any: the gap under its header. Separated from the padding
+     * because that is adjustable and this is not — it belongs to the layout, not to taste.
+     */
+    private fun fixedSpacingDp(face: WidgetFace): Float = when (face) {
+        WidgetFace.LARGE -> 6f
+        WidgetFace.COMPACT, WidgetFace.MINI -> 0f
     }
 
     /**
@@ -74,9 +91,20 @@ object FaceGeometry {
      * @param fontScale the device's own text-size setting. `sp` is multiplied by it before
      *   anything here applies, so leaving it out made every estimate too small on a phone
      *   whose system font is already enlarged.
+     * @param paddingFactor see [WidgetPadding]. Counted here because the padding competes
+     *   with the text for the same height — which is why loosening it shrinks the type and
+     *   tightening it is a way to buy type back.
      */
-    fun contentDp(face: WidgetFace, rows: WidgetRows, fontScale: Float = 1f): Float =
-        (rows.contentDp(lines(face)) + padding(face)) * fontScale
+    fun contentDp(
+        face: WidgetFace,
+        rows: WidgetRows,
+        fontScale: Float = 1f,
+        paddingFactor: Float = 1f,
+    ): Float = (
+        rows.contentDp(lines(face)) +
+            2 * containerPaddingDp(face, paddingFactor) +
+            fixedSpacingDp(face)
+        ) * fontScale
 
     /**
      * The height each small face has, derived from where it was seen to overflow.
@@ -125,7 +153,16 @@ object FaceGeometry {
         fontScale: Float = 1f,
         availableDp: Float = Float.POSITIVE_INFINITY,
         verticalPaddingDp: Float = 0f,
-    ): Float = layout(face, rows, requested, fontScale, availableDp, verticalPaddingDp).scale
+        paddingFactor: Float = 1f,
+    ): Float = layout(
+        face = face,
+        rows = rows,
+        requested = requested,
+        fontScale = fontScale,
+        availableDp = availableDp,
+        verticalPaddingDp = verticalPaddingDp,
+        paddingFactor = paddingFactor,
+    ).scale
 
     /**
      * What a face will actually draw at: a text scale, and the margin it can afford.
@@ -150,9 +187,10 @@ object FaceGeometry {
         fontScale: Float = 1f,
         availableDp: Float = Float.POSITIVE_INFINITY,
         verticalPaddingDp: Float = 0f,
+        paddingFactor: Float = 1f,
     ): FaceLayout {
         val cell = minOf(budgetDp.getValue(face), availableDp)
-        val atUnitScale = contentDp(face, rows, fontScale)
+        val atUnitScale = contentDp(face, rows, fontScale, paddingFactor)
 
         val scale = WidgetAppearance.fitScale(
             requested = requested,
@@ -190,12 +228,14 @@ object FaceGeometry {
         rows: WidgetRows,
         requested: Float,
         fontScale: Float = 1f,
+        paddingFactor: Float = 1f,
     ): Float = layout(
         face = face,
         rows = rows,
         requested = requested,
         fontScale = fontScale,
         verticalPaddingDp = Float.MAX_VALUE,
+        paddingFactor = paddingFactor,
     ).verticalPadding
 
     private const val MIN_AVAILABLE_DP = 1f

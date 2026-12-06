@@ -91,7 +91,7 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
         availableDp = LocalSize.current.height.value,
         fontScale = LocalContext.current.resources.configuration.fontScale,
     )
-    WidgetSurface(style, snapshot, contentPadding = 3.dp) {
+    WidgetSurface(style, snapshot, contentPadding = style.contentPadding) {
         // Two stacked full-size boxes: Glance's Box aligns every child the same way, so an
         // overlay in the corner needs its own box rather than a per-child alignment.
         Box(

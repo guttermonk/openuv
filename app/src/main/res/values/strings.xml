@@ -97,6 +97,13 @@
     <string name="config_offset_y_note">Nudges the background up or down without changing its height. Launchers do not put widgets on the same baseline as app icons, so a widget sized to match the icons beside it can still sit high.</string>
     <string name="config_offset_y_pinned">Now against that edge: there is no margin left on the other side to move into, so going further shortens the background instead. Raise the top and bottom margins to shift it more.</string>
 
+    <string name="config_inner_padding">Inner padding</string>
+    <string name="config_padding_none">None</string>
+    <string name="config_padding_tight">Tight</string>
+    <string name="config_padding_normal">Normal</string>
+    <string name="config_padding_roomy">Roomy</string>
+    <string name="config_inner_padding_note">Room between the background and the text, which competes with the text for the same height. On the compact widget it accounts for about a fifth of what the face needs, so tightening it is a way to buy back text size.</string>
+
     <string name="config_corner_radius">Corner radius</string>
     <string name="config_corner_system">Follow launcher</string>
     <string name="config_corner_custom">Custom</string>
