@@ -94,14 +94,19 @@ private fun Face(snapshot: WidgetSnapshot) {
     UvFace(
         snapshot,
         compact = compact,
-        fitLimit = WidgetAppearance.fitScale(
-            requested = snapshot.appearance.effectiveTextScale,
-            available = LocalSize.current.height.value,
-            neededAtUnitScale = if (compact) {
-                FaceStyle.compactContentDp(rows, fontScale)
-            } else {
-                FaceStyle.fullContentDp(rows, fontScale)
-            },
+        fitLimit = minOf(
+            // Dragged down to two cells this draws CompactFace, so it inherits that face's
+            // measured ceiling rather than the large face's full range.
+            if (compact) FaceStyle.COMPACT_MAX_SCALE else WidgetAppearance.MAX_TEXT_SCALE,
+            WidgetAppearance.fitScale(
+                requested = snapshot.appearance.effectiveTextScale,
+                available = LocalSize.current.height.value,
+                neededAtUnitScale = if (compact) {
+                    FaceStyle.compactContentDp(rows, fontScale)
+                } else {
+                    FaceStyle.fullContentDp(rows, fontScale)
+                },
+            ),
         ),
     )
 }

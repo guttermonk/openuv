@@ -106,16 +106,19 @@ internal data class FaceStyle(
         private const val FULL_PADDING: Float = 36f
 
         /**
-         * Hard ceiling on the small faces, independent of what the fitting calculates.
+         * Hard ceilings on the small faces, observed rather than calculated.
          *
-         * A backstop rather than the main mechanism: the fitting depends on estimated line
-         * heights and on a size the launcher reports, and both have proved unreliable in
-         * each direction. This holds even when they are wrong.
+         * These are the points at which each face was seen to overflow on a device: the
+         * 1x1 above 120%, the 2x1 above 110%. Several attempts to derive them from line
+         * heights and the size the launcher reports were wrong in both directions, so the
+         * measurements stand in front of the arithmetic.
          *
-         * Raised from 1.0 after seeing a 1x1 on screen with roughly a quarter of its cell
-         * unused at that limit. The large face has real room and keeps the full range.
+         * The fitting still runs and can shrink below these — a smaller cell or a larger
+         * system font should still be accommodated — but it cannot raise them. The large
+         * face has real room and keeps the full range.
          */
-        const val SMALL_FACE_MAX_SCALE: Float = 1.25f
+        const val MINI_MAX_SCALE: Float = 1.2f
+        const val COMPACT_MAX_SCALE: Float = 1.1f
 
         /**
          * @param fitLimit the largest scale this face has room for, from

@@ -93,7 +93,7 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
     val style = FaceStyle.of(
         snapshot.appearance,
         fitLimit = minOf(
-            FaceStyle.SMALL_FACE_MAX_SCALE,
+            FaceStyle.MINI_MAX_SCALE,
             WidgetAppearance.fitScale(
                 requested = snapshot.appearance.effectiveTextScale,
                 available = LocalSize.current.height.value,

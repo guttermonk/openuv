@@ -45,7 +45,7 @@ class UvCompactWidget : GlanceAppWidget() {
                 snapshot,
                 compact = true,
                 fitLimit = minOf(
-                    FaceStyle.SMALL_FACE_MAX_SCALE,
+                    FaceStyle.COMPACT_MAX_SCALE,
                     WidgetAppearance.fitScale(
                         requested = snapshot.appearance.effectiveTextScale,
                         available = LocalSize.current.height.value,
