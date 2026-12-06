@@ -204,6 +204,34 @@ class WidgetPresenterTest {
     }
 
     @Test
+    fun `what the face shows once today's window has closed`() {
+        // 19:00. Today ran 08:34 to 17:58 peaking at 9.4; tomorrow is a quiet 3.9 day.
+        val quietTomorrow = List(24) { if (it in 10..13) 3.9 else 0.0 }
+        clock.set(dayStart.plus(Duration.ofHours(19)))
+
+        val model = assertIs<WidgetModel.Ready>(
+            presenter().present(loaded(curve = sydneyCurve + quietTomorrow)),
+        )
+
+        // The window rolls forward, as intended.
+        assertEquals(WindowDay.TOMORROW, model.day)
+        assertEquals("3.9", assertNotNull(model.window).peak)
+
+        // But today's figures stay on the face, in the present tense, describing a window
+        // that finished an hour ago.
+        assertTrue(!model.todaySafe)
+        assertEquals("9.4", model.todayPeak)
+        assertEquals("6.9", model.todayAverage)
+
+        // And the advice is derived from tomorrow's peak while sitting directly above
+        // today's numbers — protection "required" at 7pm, for a window not yet begun.
+        assertEquals(UvProtection.REQUIRED, model.protection)
+
+        assertEquals(1, model.uvNow)
+        assertEquals(UvBand.LOW, model.band)
+    }
+
+    @Test
     fun `todaySafe is not confused by tomorrow having a window`() {
         // model.window describes tomorrow here, so its nullness says nothing about today.
         val quietToday = List(24) { if (it in 9..15) 2.1 else 0.0 }
