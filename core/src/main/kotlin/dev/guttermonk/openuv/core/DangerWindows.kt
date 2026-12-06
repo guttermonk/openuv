@@ -26,6 +26,12 @@ object DangerWindows {
     private const val EPSILON = 1e-9
 
     /**
+     * What counts as daylight for [dayAverage]. Above zero so that rounding noise in the
+     * dark hours cannot stretch the span across the whole night and drag the mean to zero.
+     */
+    private const val DAYLIGHT_FLOOR = 0.05
+
+    /**
      * The danger window for [date] in the forecast's local zone, or `null` when UV never
      * reaches [threshold] that day — the normal winter and high-latitude case, not an error.
      */
@@ -117,6 +123,21 @@ object DangerWindows {
         if (series.isEmpty()) return null
         return refinePeak(series).first
     }
+
+    /**
+     * Time-weighted mean UV across the daylit part of [date].
+     *
+     * Defined on every day, including one that never crosses the protection threshold and
+     * so has no window to average over. Implemented by running [compute] against a floor
+     * just above zero: the resulting span runs from first light to last, and its average is
+     * computed by exactly the same trapezoid rule as a window's.
+     *
+     * Distinct from a window average, and lower on any day that has one — it includes the
+     * weak hours either side. Callers should prefer the window's own average when one
+     * exists, so a single label never means two different statistics on the same day.
+     */
+    fun dayAverage(forecast: UvForecast, date: LocalDate): Double? =
+        compute(forecast, date, DAYLIGHT_FLOOR)?.average
 
     /**
      * The window worth showing right now: today's, unless it has already ended, in which

@@ -193,9 +193,29 @@ class WidgetPresenterTest {
 
         assertEquals(WindowDay.TOMORROW, model.day)
         assertEquals("2.1", model.todayPeak)
-        assertNull(model.todayAverage, "no window today, so nothing to average")
+        assertTrue(model.todaySafe, "today never reaches the threshold")
         // The window's peak describes tomorrow, and must not be confused with today's.
         assertEquals("3.9", assertNotNull(model.window).peak)
+
+        // A day below the threshold still has an average — over daylight, since there is
+        // no window to average. It has to be below the day's peak and above zero.
+        val average = assertNotNull(model.todayAverage).toDouble()
+        assertTrue(average > 0.0 && average < 2.1, "daylight average was $average")
+    }
+
+    @Test
+    fun `todaySafe is not confused by tomorrow having a window`() {
+        // model.window describes tomorrow here, so its nullness says nothing about today.
+        val quietToday = List(24) { if (it in 9..15) 2.1 else 0.0 }
+        val busyTomorrow = List(24) { if (it in 10..13) 3.9 else 0.0 }
+        clock.set(dayStart.plus(Duration.ofHours(9)))
+
+        val model = assertIs<WidgetModel.Ready>(
+            presenter().present(loaded(curve = quietToday + busyTomorrow)),
+        )
+
+        assertNotNull(model.window, "tomorrow does have a window")
+        assertTrue(model.todaySafe)
     }
 
     @Test
@@ -207,7 +227,12 @@ class WidgetPresenterTest {
         assertEquals(WindowDay.TODAY, model.day)
         assertEquals("9.4", model.todayPeak)
         assertEquals("9.4", assertNotNull(model.window).peak)
+        assertTrue(!model.todaySafe)
+
+        // The window's average, not the daylight one — so this figure matches what the
+        // other faces show for the same day rather than being a second, lower statistic.
         assertEquals("6.9", model.todayAverage)
+        assertEquals(model.window!!.average, model.todayAverage)
     }
 
     @Test

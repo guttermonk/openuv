@@ -157,20 +157,19 @@ private fun FullFace(model: WidgetModel.Ready) {
         model.todayPeak?.let { peak ->
             val context = LocalContext.current
             Text(
+                // No "today" prefix: this line's position under the headline already says
+                // which day it describes, and the word cost room the figures can use.
                 text = buildString {
-                    append("today  ")
-                    val average = model.todayAverage
-                    if (average == null) {
-                        // No window today is a finding worth stating outright, rather than
-                        // leaving the reader to infer it from an absent line.
+                    if (model.todaySafe) {
+                        // Worth stating outright rather than leaving to inference.
                         append(context.getString(R.string.no_window_inline))
-                        append(" · peak ")
-                        append(peak)
-                    } else {
-                        append("peak ")
-                        append(peak)
+                        append(" · ")
+                    }
+                    append("peak ")
+                    append(peak)
+                    model.todayAverage?.let {
                         append(" · avg ")
-                        append(average)
+                        append(it)
                     }
                 },
                 style = TextStyle(fontSize = 13.sp, color = UvColors.secondaryText),

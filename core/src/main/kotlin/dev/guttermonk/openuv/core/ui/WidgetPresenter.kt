@@ -55,8 +55,24 @@ sealed interface WidgetModel {
          */
         val todayPeak: String?,
 
-        /** Today's window average, or `null` when today has no window to average over. */
+        /**
+         * Today's average. The danger window's own average when today has one, so the
+         * figure matches what the other faces show; otherwise the daylight average, which
+         * is the only sense in which a day below the threshold has an average at all.
+         *
+         * The two are never visible at once, so one label never names two statistics on
+         * the same day.
+         */
         val todayAverage: String?,
+
+        /**
+         * Today never crosses the threshold.
+         *
+         * Not inferable from [window] being null, which only says that *neither* today nor
+         * tomorrow has one — the common case here is a safe today alongside a tomorrow
+         * that does have a window, and [window] then describes tomorrow.
+         */
+        val todaySafe: Boolean,
 
         val sourceLabel: String,
         val ageLabel: String,
@@ -134,7 +150,9 @@ class WidgetPresenter(
             window = dated?.value?.let(::view),
             protection = UvProtection.of(dated?.value?.peak ?: exact ?: 0.0),
             todayPeak = todayPeak?.let(::oneDecimal),
-            todayAverage = todayWindow?.average?.let(::oneDecimal),
+            todayAverage = (todayWindow?.average ?: DangerWindows.dayAverage(state.forecast, today))
+                ?.let(::oneDecimal),
+            todaySafe = todayWindow == null,
             day = dated?.let { dayOf(it.date, now, state.forecast.zone) } ?: WindowDay.TODAY,
             sourceLabel = state.source.label,
             ageLabel = ageLabel(state.age),
