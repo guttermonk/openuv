@@ -2,6 +2,9 @@ package dev.guttermonk.openuv.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,8 +54,16 @@ class UvWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(setOf(WIDE, MEDIUM, NARROW))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = UvGraph.from(context).snapshot()
-        provideContent { Face(snapshot) }
+        val graph = UvGraph.from(context)
+        val initial = graph.snapshot()
+        provideContent {
+            // Collected inside the composition: Glance recomposes a live session rather
+            // than calling provideGlance again, so a value captured out here would never
+            // change for a widget already on screen.
+            val snapshots = remember { graph.snapshots() }
+            val snapshot by snapshots.collectAsState(initial = initial)
+            Face(snapshot)
+        }
     }
 
     private companion object {

@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.guttermonk.openuv.core.store.ForecastStore
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val Context.forecastDataStore by preferencesDataStore(name = "forecast")
 
@@ -19,6 +21,12 @@ private val Context.forecastDataStore by preferencesDataStore(name = "forecast")
 class DataStoreForecastStore(private val context: Context) : ForecastStore {
 
     override suspend fun read(): String? = context.forecastDataStore.data.first()[KEY]
+
+    /**
+     * Emits whenever the stored forecast changes, so a live composition session picks up a
+     * refresh rather than holding the payload it was started with.
+     */
+    fun changes(): Flow<String?> = context.forecastDataStore.data.map { it[KEY] }
 
     override suspend fun write(payload: String) {
         context.forecastDataStore.edit { it[KEY] = payload }

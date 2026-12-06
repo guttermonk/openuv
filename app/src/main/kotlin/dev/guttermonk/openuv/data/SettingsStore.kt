@@ -1,6 +1,7 @@
 package dev.guttermonk.openuv.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -13,7 +14,9 @@ import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
 import dev.guttermonk.openuv.core.ui.WidgetTextTone
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
@@ -47,9 +50,19 @@ data class UvSettings(
 
 class SettingsStore(private val context: Context) {
 
-    suspend fun read(): UvSettings {
-        val prefs = context.settingsDataStore.data.first()
+    suspend fun read(): UvSettings = decode(context.settingsDataStore.data.first())
 
+    /**
+     * Settings as they change.
+     *
+     * A widget's composition session outlives a single draw, and Glance recomposes it
+     * rather than re-running provideGlance. Anything read before the composition is
+     * therefore captured once and never updated — which is why a saved setting used to
+     * reach a widget only when its session happened to have ended.
+     */
+    fun flow(): Flow<UvSettings> = context.settingsDataStore.data.map(::decode)
+
+    private fun decode(prefs: Preferences): UvSettings {
         val latitude = prefs[LATITUDE]
         val longitude = prefs[LONGITUDE]
         val zone = prefs[ZONE]?.let { runCatching { ZoneId.of(it) }.getOrNull() }

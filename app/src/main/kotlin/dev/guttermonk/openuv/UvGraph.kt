@@ -27,6 +27,9 @@ import dev.guttermonk.openuv.net.OkHttpTransport
 import java.time.Clock
 import java.time.Duration
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 sealed interface WidgetSnapshot {
 
@@ -72,8 +75,27 @@ class UvGraph private constructor(private val app: Context) {
     /** Shares the forecast transport, so it shares the HTTP cache and connection pool. */
     val geocoder: OpenMeteoGeocoder by lazy { OpenMeteoGeocoder(http) }
 
-    suspend fun snapshot(forceRefresh: Boolean = false): WidgetSnapshot {
-        val config = settings.read()
+    /**
+     * Re-derives the snapshot whenever the settings or the stored forecast change.
+     *
+     * A widget's composition session outlives a single draw: Glance recomposes a live
+     * session rather than calling provideGlance again, so anything read *before* the
+     * composition is captured once and never changes. Collecting this inside the
+     * composition is what makes a saved setting reach a widget that is already on screen,
+     * rather than only the ones whose session happened to have ended.
+     *
+     * Deliberately never force-refreshes. This is the draw path, and it fires on every
+     * settings edit — making it fetch would put the network on the critical path of
+     * dragging a slider.
+     */
+    fun snapshots(): Flow<WidgetSnapshot> =
+        combine(settings.flow(), forecastStore.changes()) { config, _ -> config }
+            .map { config -> snapshotFor(config, forceRefresh = false) }
+
+    suspend fun snapshot(forceRefresh: Boolean = false): WidgetSnapshot =
+        snapshotFor(settings.read(), forceRefresh)
+
+    private suspend fun snapshotFor(config: UvSettings, forceRefresh: Boolean): WidgetSnapshot {
         val request = resolveRequest(config) ?: return WidgetSnapshot.NeedsLocation(config.appearance)
 
         val repository = UvRepository(
