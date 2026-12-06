@@ -303,6 +303,20 @@ data class WidgetAppearance(
     val insetX: Float = DEFAULT_INSET,
     val insetY: Float = DEFAULT_INSET,
     /**
+     * How far down (positive) or up (negative) to shift the drawn background, in dp.
+     *
+     * Separate from [insetY] because the two answer different questions, and an inset
+     * cannot answer this one: it takes the same amount off the top and the bottom, so it
+     * can only ever shrink a background about its own centre, never move it.
+     *
+     * A launcher does not lay widgets out on the same baseline as app icons — an icon cell
+     * reserves room beneath for a label and a widget cell does not — so a widget sized to
+     * match the icons beside it still sits high. By how much is launcher-specific and not
+     * derivable from anything the widget is told, which is why this is a dial rather than
+     * a calculation.
+     */
+    val offsetY: Float = DEFAULT_OFFSET,
+    /**
      * Corner radius in dp, or `null` to leave it to the launcher.
      *
      * `null` is the default and means nothing is set at all, which is what every version up
@@ -349,6 +363,23 @@ data class WidgetAppearance(
 
     val effectiveInsetY: Float get() = insetY.coerceIn(0f, MAX_INSET)
 
+    val effectiveOffsetY: Float get() = offsetY.coerceIn(-MAX_OFFSET, MAX_OFFSET)
+
+    /**
+     * The margin above the background, once the offset has been applied.
+     *
+     * Shifting down past [insetY] cannot keep the height: there is no negative margin to
+     * borrow from below, so the background pins to the bottom of the cell and shortens
+     * instead. That is the honest reading of "move it further down than there is room for",
+     * and it degrades steadily rather than stopping dead at the limit.
+     */
+    val insetTop: Float get() = (effectiveInsetY + effectiveOffsetY).coerceAtLeast(0f)
+
+    val insetBottom: Float get() = (effectiveInsetY - effectiveOffsetY).coerceAtLeast(0f)
+
+    /** What the background gives up vertically, and so what the content does not get. */
+    val verticalPadding: Float get() = insetTop + insetBottom
+
     val effectiveCornerRadius: Float?
         get() = cornerRadius?.coerceIn(0f, MAX_CORNER_RADIUS)
 
@@ -377,6 +408,15 @@ data class WidgetAppearance(
 
         /** Zero, so the background fills its cell exactly as it always has. */
         const val DEFAULT_INSET: Float = 0f
+
+        /** Zero: centred in its cell, which is where every version until now put it. */
+        const val DEFAULT_OFFSET: Float = 0f
+
+        /**
+         * Enough to clear the gap between a widget's cell and an icon's, which is the
+         * misalignment this exists for and is a matter of a few dp.
+         */
+        const val MAX_OFFSET: Float = 24f
 
         /**
          * Enough to make a visible margin on any cell without being able to inset a 1x1

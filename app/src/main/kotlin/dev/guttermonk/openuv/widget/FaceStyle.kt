@@ -29,9 +29,14 @@ internal data class FaceStyle(
     val secondaryText: ColorProvider,
     val muted: ColorProvider,
     val warning: ColorProvider,
-    /** How far the painted background is held back from the cell, per axis. */
+    /**
+     * How far the painted background is held back from the cell. Top and bottom are
+     * separate so the box can be nudged as well as shrunk — a launcher does not put
+     * widgets on the same baseline as the icons beside them.
+     */
     val insetX: Dp,
-    val insetY: Dp,
+    val insetTop: Dp,
+    val insetBottom: Dp,
     /** `null` leaves the corners to the launcher, which is the default. */
     val cornerRadius: Dp?,
     val scale: Float,
@@ -75,7 +80,7 @@ internal data class FaceStyle(
             requested = appearance.textScaleFor(face),
             fontScale = fontScale,
             availableDp = availableDp,
-            verticalInsetDp = appearance.effectiveInsetY,
+            verticalPaddingDp = appearance.verticalPadding,
         )
 
         /**
@@ -125,7 +130,8 @@ internal data class FaceStyle(
                 muted = text(UvColors.LIGHT_MUTED, UvColors.DARK_MUTED),
                 warning = text(UvColors.LIGHT_WARNING, UvColors.DARK_WARNING),
                 insetX = appearance.effectiveInsetX.dp,
-                insetY = appearance.effectiveInsetY.dp,
+                insetTop = appearance.insetTop.dp,
+                insetBottom = appearance.insetBottom.dp,
                 cornerRadius = appearance.effectiveCornerRadius?.dp,
                 scale = scale,
                 rows = rows,

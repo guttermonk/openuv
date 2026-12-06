@@ -158,7 +158,12 @@ internal fun WidgetSurface(
                     actionRunCallback<RefreshAction>()
                 },
             )
-            .padding(horizontal = style.insetX, vertical = style.insetY),
+            .padding(
+                start = style.insetX,
+                end = style.insetX,
+                top = style.insetTop,
+                bottom = style.insetBottom,
+            ),
     ) {
         Box(
             modifier = GlanceModifier

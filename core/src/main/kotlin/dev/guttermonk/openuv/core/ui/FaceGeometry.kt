@@ -104,9 +104,10 @@ object FaceGeometry {
      * @param availableDp the height the launcher says the widget got. Narrows the
      *   calibrated budget but never widens it — a generous cell does not make the line
      *   estimates any more trustworthy. Left out by a caller that cannot measure one.
-     * @param verticalInsetDp how far the background is held back top and bottom. Comes
-     *   straight off the height, since a background the content is drawn inside is the
-     *   room the content actually has.
+     * @param verticalPaddingDp what the background gives up top and bottom together. Comes
+     *   straight off the height, since a background the content is drawn inside is the room
+     *   the content actually has. A total rather than one margin doubled, because an offset
+     *   makes the two sides differ.
      */
     fun drawnScale(
         face: WidgetFace,
@@ -114,13 +115,13 @@ object FaceGeometry {
         requested: Float,
         fontScale: Float = 1f,
         availableDp: Float = Float.POSITIVE_INFINITY,
-        verticalInsetDp: Float = 0f,
+        verticalPaddingDp: Float = 0f,
     ): Float = WidgetAppearance.fitScale(
         requested = requested,
         // Floored above zero rather than at it: fitScale reads a non-positive height as
         // "this caller cannot measure itself" and hands back the requested scale, which
         // for a face inset to nothing is the one answer that would certainly be wrong.
-        available = (minOf(budgetDp.getValue(face), availableDp) - 2 * verticalInsetDp)
+        available = (minOf(budgetDp.getValue(face), availableDp) - verticalPaddingDp)
             .coerceAtLeast(MIN_AVAILABLE_DP),
         neededAtUnitScale = contentDp(face, rows, fontScale),
     )

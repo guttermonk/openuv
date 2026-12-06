@@ -412,6 +412,62 @@ class WidgetAppearanceTest {
     }
 
     @Test
+    fun `an inset alone cannot move the background, which is why an offset exists`() {
+        // The thing that made the setting necessary: a margin takes the same amount off
+        // both sides, so however it is set the box stays centred in its cell.
+        WidgetAppearance(insetY = 10f).let {
+            assertEquals(it.insetTop, it.insetBottom)
+        }
+
+        val shifted = WidgetAppearance(insetY = 10f, offsetY = 4f)
+        assertEquals(14f, shifted.insetTop)
+        assertEquals(6f, shifted.insetBottom)
+    }
+
+    @Test
+    fun `an offset within the margin moves without resizing`() {
+        // What the user is actually after: same height, different place. Only true while
+        // there is margin on the far side to move into.
+        val centred = WidgetAppearance(insetY = 10f)
+        val moved = WidgetAppearance(insetY = 10f, offsetY = 6f)
+
+        assertEquals(centred.verticalPadding, moved.verticalPadding)
+        assertTrue(moved.insetTop > centred.insetTop)
+    }
+
+    @Test
+    fun `an offset past the margin pins to the edge and shortens`() {
+        // There is no negative margin to borrow, so "further down than there is room for"
+        // has to mean something. It pins and shrinks rather than stopping dead.
+        val overshot = WidgetAppearance(insetY = 4f, offsetY = 20f)
+
+        assertEquals(24f, overshot.insetTop)
+        assertEquals(0f, overshot.insetBottom)
+        assertTrue(overshot.verticalPadding > WidgetAppearance(insetY = 4f).verticalPadding)
+    }
+
+    @Test
+    fun `a negative offset lifts the background`() {
+        val lifted = WidgetAppearance(insetY = 8f, offsetY = -5f)
+
+        assertEquals(3f, lifted.insetTop)
+        assertEquals(13f, lifted.insetBottom)
+    }
+
+    @Test
+    fun `the offset is clamped like everything else`() {
+        assertEquals(
+            WidgetAppearance.MAX_OFFSET,
+            WidgetAppearance(offsetY = 900f).effectiveOffsetY,
+        )
+        assertEquals(
+            -WidgetAppearance.MAX_OFFSET,
+            WidgetAppearance(offsetY = -900f).effectiveOffsetY,
+        )
+        assertEquals(0f, WidgetAppearance().effectiveOffsetY)
+    }
+
+    @Test
     fun `a shorter background costs the content the room it took`() {
         // Insetting the background shrinks what the text is drawn inside, so the fitting
         // has to see it. Otherwise the widget would promise a size its own backdrop has no
@@ -419,8 +475,8 @@ class WidgetAppearanceTest {
         val face = WidgetFace.COMPACT
         val rows = face.defaults
 
-        val flush = FaceGeometry.drawnScale(face, rows, 1.4f, verticalInsetDp = 0f)
-        val inset = FaceGeometry.drawnScale(face, rows, 1.4f, verticalInsetDp = 12f)
+        val flush = FaceGeometry.drawnScale(face, rows, 1.4f, verticalPaddingDp = 0f)
+        val inset = FaceGeometry.drawnScale(face, rows, 1.4f, verticalPaddingDp = 24f)
 
         assertTrue(inset < flush, "inset drew $inset, no smaller than $flush")
     }

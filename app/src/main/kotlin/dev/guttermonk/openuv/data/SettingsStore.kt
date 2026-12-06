@@ -97,6 +97,7 @@ class SettingsStore(private val context: Context) {
                     ?: WidgetTextTone.AUTOMATIC,
                 insetX = prefs[INSET_X] ?: WidgetAppearance.DEFAULT_INSET,
                 insetY = prefs[INSET_Y] ?: WidgetAppearance.DEFAULT_INSET,
+                offsetY = prefs[OFFSET_Y] ?: WidgetAppearance.DEFAULT_OFFSET,
                 // Absent means "leave the corners to the launcher", which is both the
                 // default and what choosing it again writes — by removing the key.
                 cornerRadius = prefs[CORNER_RADIUS],
@@ -182,6 +183,7 @@ class SettingsStore(private val context: Context) {
             prefs[TEXT_TONE] = appearance.textTone.slug
             prefs[INSET_X] = appearance.insetX
             prefs[INSET_Y] = appearance.insetY
+            prefs[OFFSET_Y] = appearance.offsetY
 
             val radius = appearance.cornerRadius
             if (radius == null) prefs.remove(CORNER_RADIUS) else prefs[CORNER_RADIUS] = radius
@@ -256,6 +258,7 @@ class SettingsStore(private val context: Context) {
         val TEXT_TONE = stringPreferencesKey("text_tone")
         val INSET_X = floatPreferencesKey("background_inset_x")
         val INSET_Y = floatPreferencesKey("background_inset_y")
+        val OFFSET_Y = floatPreferencesKey("background_offset_y")
         val CORNER_RADIUS = floatPreferencesKey("corner_radius")
         /**
          * Rows and text size as 0.3.x stored them: one set shared by all three widgets.

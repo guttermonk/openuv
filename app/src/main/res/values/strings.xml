@@ -89,6 +89,12 @@
     <string name="config_inset_y">Top and bottom margins &#8212; %1$s dp</string>
     <string name="config_inset_y_note">A shorter background leaves less room for text, so the widget may draw smaller type to fit.</string>
 
+    <string name="config_offset_y">Vertical position</string>
+    <!-- %1$s is a signed whole number of dp; negative moves the widget up. -->
+    <string name="config_offset_y_value">%1$s dp</string>
+    <string name="config_offset_y_note">Nudges the background up or down without changing its height. Launchers do not put widgets on the same baseline as app icons, so a widget sized to match the icons beside it can still sit high.</string>
+    <string name="config_offset_y_pinned">Now against that edge: there is no margin left on the other side to move into, so going further shortens the background instead. Raise the top and bottom margins to shift it more.</string>
+
     <string name="config_corner_radius">Corner radius</string>
     <string name="config_corner_system">Follow launcher</string>
     <string name="config_corner_custom">Custom</string>

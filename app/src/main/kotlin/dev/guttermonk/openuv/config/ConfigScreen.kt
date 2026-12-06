@@ -250,6 +250,34 @@ private fun AppearanceTab(
         Hint(stringResource(R.string.config_inset_y_note))
     }
 
+    // Separate from the margins above, which can only shrink the background about its own
+    // centre. Moving it is a different question and needs its own answer.
+    Section(stringResource(R.string.config_offset_y))
+    Text(
+        text = stringResource(
+            R.string.config_offset_y_value,
+            String.format(locale, "%+.0f", appearance.effectiveOffsetY),
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Slider(
+        value = appearance.effectiveOffsetY,
+        onValueChange = { value -> onChange { it.copy(offsetY = value.roundToInt().toFloat()) } },
+        valueRange = -WidgetAppearance.MAX_OFFSET..WidgetAppearance.MAX_OFFSET,
+        steps = (WidgetAppearance.MAX_OFFSET.toInt()) - 1,
+        enabled = appearance.background != WidgetBackground.NONE,
+    )
+    // Pinned: no margin left on the far side to move into, so shifting further shortens the
+    // background rather than relocating it.
+    val shift = appearance.effectiveOffsetY
+    val pinned = shift > 0f && appearance.insetBottom <= 0f ||
+        shift < 0f && appearance.insetTop <= 0f
+    Hint(
+        stringResource(
+            if (pinned) R.string.config_offset_y_pinned else R.string.config_offset_y_note,
+        ),
+    )
+
     Section(stringResource(R.string.config_corner_radius))
     val radius = appearance.effectiveCornerRadius
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
