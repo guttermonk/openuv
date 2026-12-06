@@ -180,6 +180,37 @@ class WidgetPresenterTest {
     }
 
     @Test
+    fun `today's peak is reported even when today has no window`() {
+        // The case from the screenshot: today stays below 3.0 so the window shown belongs
+        // to tomorrow. Today's peak is then the only figure describing today at all.
+        val quietToday = List(24) { if (it in 9..15) 2.1 else 0.0 }
+        val busyTomorrow = List(24) { if (it in 10..13) 3.9 else 0.0 }
+        clock.set(dayStart.plus(Duration.ofHours(9)))
+
+        val model = assertIs<WidgetModel.Ready>(
+            presenter().present(loaded(curve = quietToday + busyTomorrow)),
+        )
+
+        assertEquals(WindowDay.TOMORROW, model.day)
+        assertEquals("2.1", model.todayPeak)
+        assertNull(model.todayAverage, "no window today, so nothing to average")
+        // The window's peak describes tomorrow, and must not be confused with today's.
+        assertEquals("3.9", assertNotNull(model.window).peak)
+    }
+
+    @Test
+    fun `on a day with a window the two peaks agree exactly`() {
+        // dayPeak and the window's peak both apply the same parabolic refinement. If they
+        // diverged, the face would show two subtly different numbers for one day.
+        val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
+
+        assertEquals(WindowDay.TODAY, model.day)
+        assertEquals("9.4", model.todayPeak)
+        assertEquals("9.4", assertNotNull(model.window).peak)
+        assertEquals("6.9", model.todayAverage)
+    }
+
+    @Test
     fun `advice falls back to the live reading when there is no window`() {
         val winter = List(24) { if (it in 9..15) 2.0 else 0.0 }
         clock.set(dayStart.plus(Duration.ofHours(12)))

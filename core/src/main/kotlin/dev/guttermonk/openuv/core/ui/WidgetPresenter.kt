@@ -47,6 +47,17 @@ sealed interface WidgetModel {
          * only when there is no window to plan around.
          */
         val protection: UvProtection,
+
+        /**
+         * Today's highest UV, present even on a day that never crosses the threshold —
+         * which is exactly when it carries the most information, since there is no window
+         * to describe. Distinct from [window], which may be describing tomorrow.
+         */
+        val todayPeak: String?,
+
+        /** Today's window average, or `null` when today has no window to average over. */
+        val todayAverage: String?,
+
         val sourceLabel: String,
         val ageLabel: String,
         val staleness: Staleness,
@@ -106,6 +117,12 @@ class WidgetPresenter(
         val exact = DangerWindows.uvAt(state.forecast, now)
         val dated = DangerWindows.forDisplay(state.forecast, now, threshold)
 
+        // Today specifically, not whichever day `dated` landed on. The two differ exactly
+        // when today has no window, and that is the case worth reporting.
+        val today = now.atZone(state.forecast.zone).toLocalDate()
+        val todayPeak = DangerWindows.dayPeak(state.forecast, today)
+        val todayWindow = DangerWindows.compute(state.forecast, today, threshold)
+
         return WidgetModel.Ready(
             // Integer, matching how the index is published and read aloud. It also hides
             // the sub-point noise the sources disagree about anyway.
@@ -116,6 +133,8 @@ class WidgetPresenter(
             band = UvBand.of(exact ?: dated?.value?.peak ?: 0.0),
             window = dated?.value?.let(::view),
             protection = UvProtection.of(dated?.value?.peak ?: exact ?: 0.0),
+            todayPeak = todayPeak?.let(::oneDecimal),
+            todayAverage = todayWindow?.average?.let(::oneDecimal),
             day = dated?.let { dayOf(it.date, now, state.forecast.zone) } ?: WindowDay.TODAY,
             sourceLabel = state.source.label,
             ageLabel = ageLabel(state.age),

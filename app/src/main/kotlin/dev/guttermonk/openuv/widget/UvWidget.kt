@@ -152,6 +152,31 @@ private fun FullFace(model: WidgetModel.Ready) {
             ),
         )
 
+        // Today's own figures, which on a day below the threshold are the only numbers
+        // describing today at all — the window below may well belong to tomorrow.
+        model.todayPeak?.let { peak ->
+            val context = LocalContext.current
+            Text(
+                text = buildString {
+                    append("today  ")
+                    val average = model.todayAverage
+                    if (average == null) {
+                        // No window today is a finding worth stating outright, rather than
+                        // leaving the reader to infer it from an absent line.
+                        append(context.getString(R.string.no_window_inline))
+                        append(" · peak ")
+                        append(peak)
+                    } else {
+                        append("peak ")
+                        append(peak)
+                        append(" · avg ")
+                        append(average)
+                    }
+                },
+                style = TextStyle(fontSize = 13.sp, color = UvColors.secondaryText),
+            )
+        }
+
         // All of the slack sits here, which anchors the forecast to the bottom of the
         // widget and keeps the two clusters — what it is now, and what the day looks like
         // — visually separate rather than running together.
@@ -173,18 +198,23 @@ private fun FullFace(model: WidgetModel.Ready) {
                     ),
                 )
             }
-            Text(
-                text = "${window.start} → ${window.end}",
-                style = TextStyle(
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = UvColors.primaryText,
-                ),
-            )
-            Text(
-                text = "peak ${window.peak} · avg ${window.average}",
-                style = TextStyle(fontSize = 13.sp, color = UvColors.secondaryText),
-            )
+            // Peak on the same line as the times it belongs to, so the number up top and
+            // the number down here can never be mistaken for each other.
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = "${window.start} → ${window.end}",
+                    style = TextStyle(
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = UvColors.primaryText,
+                    ),
+                )
+                Spacer(GlanceModifier.width(8.dp))
+                Text(
+                    text = "peak ${window.peak}",
+                    style = TextStyle(fontSize = 13.sp, color = UvColors.secondaryText),
+                )
+            }
         }
 
         Spacer(GlanceModifier.height(4.dp))

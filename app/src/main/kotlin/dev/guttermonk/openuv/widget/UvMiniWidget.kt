@@ -127,7 +127,9 @@ private fun MiniReady(model: WidgetModel.Ready) {
         // Hour-rounded and rounded outward: at this size there is no room for 08:34, and
         // under-reporting the window would be the one error that actually burns someone.
         Text(
-            text = window?.compact ?: "—",
+            // "safe" rather than a dash: one cell has room for a word, and a dash reads as
+            // missing data instead of as a day that needs no protection.
+            text = window?.compact ?: LocalContext.current.getString(R.string.no_window_short),
             style = TextStyle(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,

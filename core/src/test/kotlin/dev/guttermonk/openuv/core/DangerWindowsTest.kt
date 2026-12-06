@@ -109,6 +109,44 @@ class DangerWindowsTest {
     }
 
     @Test
+    fun `a flat-topped curve is not refined into a higher peak`() {
+        // Two adjacent samples sharing the maximum is a plateau, not a peak. Fitting a
+        // parabola through the edge of one overshoots — 4.0 became 4.5 — which would
+        // overstate the day's exposure and could even push it into the next WHO band.
+        val plateau = listOf(
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            0.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 0.0,
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        )
+        val window = assertNotNull(DangerWindows.compute(hourly(plateau), midsummer))
+
+        assertEquals(4.0, window.peak, 1e-9)
+    }
+
+    @Test
+    fun `the day's peak is reported even with no window`() {
+        // Below the threshold there is no window, but the day still has a maximum — and
+        // that number is all the widget can say about such a day.
+        val quiet = List(24) { if (it in 9..15) 2.1 else 0.0 }
+        val forecast = hourly(quiet)
+
+        assertNull(DangerWindows.compute(forecast, midsummer))
+        assertEquals(2.1, assertNotNull(DangerWindows.dayPeak(forecast, midsummer)), 1e-9)
+    }
+
+    @Test
+    fun `the day's peak matches the window's peak when there is one`() {
+        val forecast = hourly(symmetricDay)
+        val window = assertNotNull(DangerWindows.compute(forecast, midsummer))
+
+        assertEquals(
+            window.peak,
+            assertNotNull(DangerWindows.dayPeak(forecast, midsummer)),
+            1e-9,
+        )
+    }
+
+    @Test
     fun `midday cloud dip does not split the window`() {
         val clouded = symmetricDay.toMutableList().apply { this[12] = 1.0 }
         val forecast = hourly(clouded)

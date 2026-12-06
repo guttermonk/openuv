@@ -98,6 +98,27 @@ object DangerWindows {
     }
 
     /**
+     * The highest UV reached on [date], whether or not it ever crosses the threshold.
+     *
+     * A day below the threshold has no window but still has a peak, and that number is the
+     * only thing distinguishing "barely worth a hat" from "nothing at all". Uses the same
+     * parabolic refinement as [compute], so on a day that does have a window this returns
+     * exactly the window's peak rather than a second, slightly different figure.
+     *
+     * `null` when the forecast holds no samples for that day at all.
+     */
+    fun dayPeak(forecast: UvForecast, date: LocalDate): Double? {
+        val zone = forecast.zone
+        val series = clipToSpan(
+            forecast.points,
+            date.atStartOfDay(zone).toInstant(),
+            date.plusDays(1).atStartOfDay(zone).toInstant(),
+        )
+        if (series.isEmpty()) return null
+        return refinePeak(series).first
+    }
+
+    /**
      * The window worth showing right now: today's, unless it has already ended, in which
      * case tomorrow's. Returns `null` only when neither day crosses the threshold.
      *
@@ -204,6 +225,12 @@ object DangerWindows {
         val leftSpan = Duration.between(prev.time, peak.time)
         val rightSpan = Duration.between(peak.time, next.time)
         if (leftSpan != rightSpan) return peak.uv to peak.time
+
+        // A strict local maximum is the precondition for fitting a parabola at all. On a
+        // plateau — two adjacent samples sharing the maximum — there is no single peak to
+        // refine, and the fit through (0.0, 2.1, 2.1) returns 2.36: height invented out of
+        // a flat top. Curvature alone does not catch that case.
+        if (prev.uv >= peak.uv || next.uv >= peak.uv) return peak.uv to peak.time
 
         val curvature = prev.uv - 2.0 * peak.uv + next.uv
         if (curvature >= -EPSILON) return peak.uv to peak.time

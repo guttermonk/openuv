@@ -15,7 +15,13 @@
     <!-- One cell has room for about six characters. -->
     <string name="needs_location_short">Set up</string>
     <string name="needs_location_detail">Open the app to choose one</string>
-    <string name="no_window">No danger window</string>
+    <!--
+      A day below the threshold is a result, not a gap, so it is stated rather than left to
+      an empty space. Three lengths because the three faces have very different room.
+    -->
+    <string name="no_window">Safe all day</string>
+    <string name="no_window_inline">safe all day</string>
+    <string name="no_window_short">safe</string>
 
     <!--
       WHO Global Solar UV Index guidance, condensed to fit a widget. Three tiers, because
