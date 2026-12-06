@@ -65,12 +65,12 @@ data class WidgetAppearance(
      * already encoded in the number's colour, and the source and age are the least urgent
      * thing on the face.
      */
-    val showsBandLabel: Boolean get() = effectiveTextScale <= BAND_LABEL_LIMIT
+    val showsBandLabel: Boolean get() = showsBandLabel(effectiveTextScale)
 
-    val showsFooter: Boolean get() = effectiveTextScale <= FOOTER_LIMIT
+    val showsFooter: Boolean get() = showsFooter(effectiveTextScale)
 
     /** The 1x1 is tighter still, and its third line is the first thing it can spare. */
-    val showsMiniPeak: Boolean get() = effectiveTextScale <= MINI_PEAK_LIMIT
+    val showsMiniPeak: Boolean get() = showsMiniPeak(effectiveTextScale)
 
     /**
      * Which way the text should actually lean.
@@ -106,6 +106,36 @@ data class WidgetAppearance(
         const val BAND_LABEL_LIMIT: Float = 1.1f
         const val FOOTER_LIMIT: Float = 1.25f
         const val MINI_PEAK_LIMIT: Float = 1.2f
+
+        // Taken against whatever scale a face actually ends up drawing at, which is not
+        // always the requested one — see [fitScale].
+        fun showsBandLabel(scale: Float): Boolean = scale <= BAND_LABEL_LIMIT
+
+        fun showsFooter(scale: Float): Boolean = scale <= FOOTER_LIMIT
+
+        fun showsMiniPeak(scale: Float): Boolean = scale <= MINI_PEAK_LIMIT
+
+        /**
+         * The largest scale at or below [requested] whose content still fits.
+         *
+         * Shrinking to fit beats dropping a line, so a face that can measure itself should
+         * do this before falling back on shedding. [available] and [neededAtUnitScale] are
+         * in the same unit; the latter is what the face's lines occupy at 100%.
+         *
+         * A face that cannot measure itself passes no limit and keeps the requested scale —
+         * guessing at a cell size would be worse than the shedding rules it falls back on.
+         */
+        fun fitScale(
+            requested: Float,
+            available: Float,
+            neededAtUnitScale: Float,
+        ): Float {
+            if (available <= 0f || neededAtUnitScale <= 0f) return requested
+            // Never below the floor: past that the text stops being readable, and losing a
+            // line is the better trade.
+            return minOf(requested, available / neededAtUnitScale)
+                .coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+        }
     }
 }
 

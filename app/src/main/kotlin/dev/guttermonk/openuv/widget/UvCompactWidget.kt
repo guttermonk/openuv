@@ -9,7 +9,9 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
+import androidx.glance.LocalSize
 import dev.guttermonk.openuv.UvGraph
+import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.work.RefreshScheduler
 
 /**
@@ -24,9 +26,10 @@ import dev.guttermonk.openuv.work.RefreshScheduler
  */
 class UvCompactWidget : GlanceAppWidget() {
 
-    // Single rather than Responsive: the layout has one job at this size, and widening it
-    // should stretch the same content rather than switch to a different face.
-    override val sizeMode: SizeMode = SizeMode.Single
+    // Exact rather than Single or Responsive: there is only one layout at this size, but it
+    // needs the real height to know how much room its four lines have. Single would report
+    // the provider's minimum and force the same guesswork the 1x1 had.
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val graph = UvGraph.from(context)
@@ -37,7 +40,15 @@ class UvCompactWidget : GlanceAppWidget() {
             // change for a widget already on screen.
             val snapshots = remember { graph.snapshots() }
             val snapshot by snapshots.collectAsState(initial = initial)
-            UvFace(snapshot, compact = true)
+            UvFace(
+                snapshot,
+                compact = true,
+                fitLimit = WidgetAppearance.fitScale(
+                    requested = snapshot.appearance.effectiveTextScale,
+                    available = LocalSize.current.height.value,
+                    neededAtUnitScale = FaceStyle.COMPACT_CONTENT_DP,
+                ),
+            )
         }
     }
 }

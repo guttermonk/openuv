@@ -98,8 +98,12 @@ private fun Face(snapshot: WidgetSnapshot) =
  * 2x1 provider and this widget resized down to 2x1 produce the same thing.
  */
 @Composable
-internal fun UvFace(snapshot: WidgetSnapshot, compact: Boolean) {
-    val style = FaceStyle.of(snapshot.appearance)
+internal fun UvFace(
+    snapshot: WidgetSnapshot,
+    compact: Boolean,
+    fitLimit: Float = Float.POSITIVE_INFINITY,
+) {
+    val style = FaceStyle.of(snapshot.appearance, fitLimit)
     Box(
         modifier = GlanceModifier
             .fillMaxSize()

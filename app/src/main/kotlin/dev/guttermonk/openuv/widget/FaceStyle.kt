@@ -44,8 +44,27 @@ internal data class FaceStyle(
     }
 
     companion object {
-        fun of(appearance: WidgetAppearance): FaceStyle {
+        /**
+         * Line heights at 100%, in dp, for the faces that can measure themselves. Text
+         * occupies roughly 1.25x its point size once leading is counted, and these are the
+         * sum over each face's lines plus its padding.
+         */
+        const val MINI_CONTENT_DP: Float = 71f
+        const val COMPACT_CONTENT_DP: Float = 68f
+
+        /**
+         * @param fitLimit the largest scale this face has room for, from
+         *   [WidgetAppearance.fitScale]. Omitted by faces that cannot measure themselves,
+         *   which then keep the requested scale and fall back on shedding lines.
+         */
+        fun of(
+            appearance: WidgetAppearance,
+            fitLimit: Float = Float.POSITIVE_INFINITY,
+        ): FaceStyle {
             val alpha = appearance.effectiveOpacity
+            // Shrink to fit before considering dropping anything, and judge what still
+            // fits against the scale actually being drawn rather than the one requested.
+            val scale = minOf(appearance.effectiveTextScale, fitLimit)
 
             val surface = when (appearance.background) {
                 // Transparent still has to be a colour: Glance needs something to set, and
@@ -75,10 +94,10 @@ internal data class FaceStyle(
                 secondaryText = text(UvColors.LIGHT_SECONDARY, UvColors.DARK_SECONDARY),
                 muted = text(UvColors.LIGHT_MUTED, UvColors.DARK_MUTED),
                 warning = text(UvColors.LIGHT_WARNING, UvColors.DARK_WARNING),
-                scale = appearance.effectiveTextScale,
-                showsBandLabel = appearance.showsBandLabel,
-                showsFooter = appearance.showsFooter,
-                showsMiniPeak = appearance.showsMiniPeak,
+                scale = scale,
+                showsBandLabel = WidgetAppearance.showsBandLabel(scale),
+                showsFooter = WidgetAppearance.showsFooter(scale),
+                showsMiniPeak = WidgetAppearance.showsMiniPeak(scale),
             )
         }
     }

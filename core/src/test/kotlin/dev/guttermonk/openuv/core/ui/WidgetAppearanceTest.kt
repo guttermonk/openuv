@@ -90,6 +90,54 @@ class WidgetAppearanceTest {
     }
 
     @Test
+    fun `a face shrinks to fit before it considers dropping anything`() {
+        // 140% requested, but only enough room for about 105%. Scaling down keeps all the
+        // content; the previous behaviour dropped a line and left "1 safe" in a cell with
+        // room for more.
+        val fitted = WidgetAppearance.fitScale(
+            requested = 1.4f,
+            available = 75f,
+            neededAtUnitScale = 71f,
+        )
+
+        assertTrue(fitted < 1.4f, "should have been limited, was $fitted")
+        assertTrue(WidgetAppearance.showsMiniPeak(fitted), "and so keeps its third line")
+    }
+
+    @Test
+    fun `a generous cell honours the requested scale`() {
+        // The point of measuring rather than guessing: a launcher with taller cells should
+        // actually give the larger text that was asked for.
+        assertEquals(
+            1.4f,
+            WidgetAppearance.fitScale(requested = 1.4f, available = 200f, neededAtUnitScale = 71f),
+        )
+    }
+
+    @Test
+    fun `fitting never goes below the legible floor`() {
+        // A cell too small for the content at any size still stops at the floor, and the
+        // shedding rules take over from there.
+        val fitted = WidgetAppearance.fitScale(
+            requested = 1.4f,
+            available = 10f,
+            neededAtUnitScale = 71f,
+        )
+
+        assertEquals(WidgetAppearance.MIN_TEXT_SCALE, fitted)
+    }
+
+    @Test
+    fun `an unmeasurable face keeps what it asked for`() {
+        // Faces that cannot measure themselves pass nothing, and guessing a cell size for
+        // them would be worse than the shedding rules they fall back on.
+        assertEquals(
+            1.4f,
+            WidgetAppearance.fitScale(requested = 1.4f, available = 0f, neededAtUnitScale = 71f),
+        )
+    }
+
+    @Test
     fun `small faces shed lines rather than truncate at larger type`() {
         // The bug this exists for: at 140% the 2x1 rendered "Safe today" as "Sa…" and
         // every other line likewise, because a face with four fixed lines cannot absorb

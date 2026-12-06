@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.LocalContext
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
@@ -33,6 +34,7 @@ import dev.guttermonk.openuv.UvGraph
 import dev.guttermonk.openuv.WidgetSnapshot
 import dev.guttermonk.openuv.config.ConfigActivity
 import dev.guttermonk.openuv.core.Staleness
+import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetModel
 import dev.guttermonk.openuv.work.RefreshScheduler
 
@@ -49,7 +51,10 @@ import dev.guttermonk.openuv.work.RefreshScheduler
  */
 class UvMiniWidget : GlanceAppWidget() {
 
-    override val sizeMode: SizeMode = SizeMode.Single
+    // Exact rather than Single: Single reports the provider's *minimum* size, so the face
+    // cannot tell a generous launcher cell from a cramped one and has to guess whether its
+    // three lines fit. Exact reports what it actually got.
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val graph = UvGraph.from(context)
@@ -83,7 +88,16 @@ class UvMiniWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun MiniFace(snapshot: WidgetSnapshot) {
-    val style = FaceStyle.of(snapshot.appearance)
+    // Shrink to fit the cell this widget actually got, rather than dropping the peak line
+    // the moment the requested scale passes a guessed threshold.
+    val style = FaceStyle.of(
+        snapshot.appearance,
+        fitLimit = WidgetAppearance.fitScale(
+            requested = snapshot.appearance.effectiveTextScale,
+            available = LocalSize.current.height.value,
+            neededAtUnitScale = FaceStyle.MINI_CONTENT_DP,
+        ),
+    )
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
