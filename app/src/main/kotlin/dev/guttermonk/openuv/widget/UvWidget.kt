@@ -238,9 +238,14 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
         Spacer(GlanceModifier.width(8.dp))
 
         Column(modifier = GlanceModifier.defaultWeight()) {
+            // Every line here is capped at one. The face has a fixed budget of four, so a
+            // string that wraps does not just look cramped — it pushes the footer out of
+            // the widget entirely. Any of these can grow: a longer locale, a 140% text
+            // scale, or simply "8:34am → 5:58pm" on a two-cell widget.
             Text(
                 text = model.band.label.uppercase(Locale.ROOT),
                 style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                maxLines = 1,
             )
 
             // Today only. At this size a day label would cost a line, and an unlabelled
@@ -261,18 +266,21 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                     // strength a time reads as something still ahead.
                     color = if (endedAt != null) style.muted else style.primaryText,
                 ),
+                maxLines = 1,
             )
 
             model.todayPeak?.let { peak ->
                 Text(
                     text = "peak $peak" + (model.todayAverage?.let { " · avg $it" } ?: ""),
                     style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                    maxLines = 1,
                 )
             }
 
             Text(
                 text = model.footer,
                 style = TextStyle(fontSize = style.sp(8), color = footerColor(model, style)),
+                maxLines = 1,
             )
         }
     }

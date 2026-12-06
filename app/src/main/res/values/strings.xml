@@ -19,7 +19,8 @@
       A day below the threshold is a result, not a gap, so it is stated rather than left to
       an empty space. Three lengths because the three faces have very different room.
     -->
-    <string name="no_window">Safe all day</string>
+    <!-- Two cells wide leaves roughly eleven characters beside the number. -->
+    <string name="no_window">Safe today</string>
     <string name="no_window_inline">safe all day</string>
     <string name="no_window_short">safe</string>
     <!-- %1$s is the time today's danger window closed, already locale-formatted. -->

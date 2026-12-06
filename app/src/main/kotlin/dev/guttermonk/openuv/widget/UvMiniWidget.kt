@@ -151,12 +151,16 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
                     style.primaryText
                 },
             ),
+            // One cell has room for three lines and no more. A wrap here would push the
+            // peak line out of the widget.
+            maxLines = 1,
         )
 
         model.todayPeak?.let { peak ->
             Text(
                 text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
                 style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                maxLines = 1,
             )
         }
     }
