@@ -18,7 +18,7 @@ class MetNoSourceTest {
 
     private val sydney = ZoneId.of("Australia/Sydney")
     private val request = UvRequest(-33.8688, 151.2093, sydney)
-    private val userAgent = "openuv/0.1 guttermonk@protonmail.com"
+    private val userAgent = "openuv/0.1 (+https://github.com/guttermonk/openuv)"
 
     private fun source(body: String) =
         MetNoSource(RecordingTransport(body), userAgent, Fixtures.clock)
@@ -57,11 +57,30 @@ class MetNoSourceTest {
 
     @Test
     fun `a blank User-Agent is rejected at construction`() {
-        // MET requires contact details in the header; shipping a generic one would put the
-        // caller in violation, so there is deliberately no default to fall back on.
+        // There is deliberately no default: a generic one would put every caller in
+        // violation at once, which is exactly the mistake worth making impossible.
         assertFailsWith<IllegalArgumentException> {
             MetNoSource(RecordingTransport("{}"), "   ", Fixtures.clock)
         }
+    }
+
+    @Test
+    fun `a User-Agent without contact details is rejected`() {
+        // A bare product name is a valid header but a terms-of-service violation: MET asks
+        // for a way to reach whoever is responsible for the traffic.
+        assertFailsWith<IllegalArgumentException> {
+            MetNoSource(RecordingTransport("{}"), "openuv/0.1", Fixtures.clock)
+        }
+    }
+
+    @Test
+    fun `either an address or a URL counts as contact details`() {
+        // The app itself sends a repository URL rather than a personal address — it reaches
+        // the maintainer, survives an address change, and does not publish an inbox on
+        // every request. A per-user email would be worse on all three counts, and would
+        // give MET someone unable to change the app's behaviour.
+        MetNoSource(RecordingTransport("{}"), "openuv/0.1 maintainer@example.com", Fixtures.clock)
+        MetNoSource(RecordingTransport("{}"), "openuv/0.1 (+https://example.com/repo)", Fixtures.clock)
     }
 
     @Test

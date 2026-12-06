@@ -35,7 +35,13 @@ class MetNoSource(
 
     init {
         require(userAgent.isNotBlank()) {
-            "met.no requires an identifying User-Agent with contact details"
+            "met.no requires an identifying User-Agent"
+        }
+        // The terms ask for a way to reach whoever is responsible for the traffic, so a
+        // bare product name is a violation even though it is a valid header. Checking here
+        // means the chain cannot be assembled in a non-compliant state at all.
+        require(userAgent.contains("@") || userAgent.contains("http")) {
+            "met.no requires contact details in the User-Agent: an address or a URL, got '$userAgent'"
         }
     }
 

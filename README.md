@@ -48,7 +48,15 @@ down with it.
 | --- | --- | --- | --- |
 | [Open-Meteo](https://open-meteo.com) | `uv_index` (cloud-adjusted) + clear-sky | **local midnight** | Preferred. Reports the location's own timezone. No headers required. |
 | [currentuvindex.com](https://currentuvindex.com) | `uvi` | request time, with ~14h of `history` | History is merged to recover the morning. UTC only. |
-| [MET Norway](https://api.met.no) | `ultraviolet_index_clear_sky` | **request time, no history** | Clear-sky only. Requires an identifying `User-Agent`. `complete`, not `compact`. |
+| [MET Norway](https://api.met.no) | `ultraviolet_index_clear_sky` | **request time, no history** | Clear-sky only. Requires an identifying `User-Agent` with contact details. `complete`, not `compact`. |
+
+**If you fork this, change the met.no User-Agent** in `UvGraph`. It carries this
+repository's URL, which reaches the maintainer through issues and survives an address
+change; leaving it on your own traffic misattributes it. The contact is the *application's*,
+not the user's, on purpose — asking each user for an email would send their address to a
+third party to look up a UV index, and would give MET someone who cannot change the app's
+behaviour. `MetNoSource` rejects a User-Agent with no address or URL in it, so the chain
+cannot be assembled in a non-compliant state.
 
 Two things to know before relying on the fallback:
 

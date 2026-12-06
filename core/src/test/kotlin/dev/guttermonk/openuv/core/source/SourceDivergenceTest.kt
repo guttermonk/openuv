@@ -46,7 +46,7 @@ class SourceDivergenceTest {
 
     private suspend fun metNo() = MetNoSource(
         RecordingTransport(Fixtures.load(Fixtures.MET_NO_SYDNEY)),
-        "openuv/0.1 guttermonk@protonmail.com",
+        "openuv/0.1 (+https://github.com/guttermonk/openuv)",
         Fixtures.clock,
     ).fetch(request)
 

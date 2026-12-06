@@ -128,9 +128,20 @@ class UvGraph private constructor(private val app: Context) {
 
         /**
          * MET Norway's terms of service require a User-Agent identifying the application
-         * with working contact details. Anyone forking this must put their own address
-         * here — leaving a stranger's contact on your traffic is not a courtesy.
+         * and giving them a way to reach whoever is responsible for the traffic.
+         *
+         * A repository URL rather than a personal address: it reaches the maintainer
+         * through issues, survives an address change, and does not publish an inbox in
+         * every outbound request. It only works as a contact while the repository is
+         * public — if this ever goes private, put a real address back.
+         *
+         * Note this is the *application's* contact, not the user's. Asking each user for an
+         * email would send their address to a third party to look up a UV index, and would
+         * give MET someone who cannot change the app's behaviour anyway.
+         *
+         * Forks should replace it. Leaving someone else's contact on your traffic is not a
+         * courtesy to them.
          */
-        private const val USER_AGENT = "openuv/0.1 guttermonk@protonmail.com"
+        private const val USER_AGENT = "openuv/0.1 (+https://github.com/guttermonk/openuv)"
     }
 }
