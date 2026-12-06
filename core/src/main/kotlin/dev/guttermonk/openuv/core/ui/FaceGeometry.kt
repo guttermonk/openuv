@@ -1,0 +1,129 @@
+package dev.guttermonk.openuv.core.ui
+
+/**
+ * How much room each face has, and how much its rows need.
+ *
+ * Here rather than beside the renderer because it is arithmetic, and because the arithmetic
+ * is the part that has repeatedly been wrong. Three attempts to pick a text-size ceiling by
+ * reasoning about it — from line heights, from the cell size the launcher reports, from the
+ * system font scale — were wrong in both directions, first permitting overflow and then
+ * forbidding a quarter of a cell that was free. In `:core` the claim
+ * ["every legal row set fits"][FaceGeometryTest] is a test rather than a hope.
+ */
+object FaceGeometry {
+
+    /**
+     * Line heights at 100%, in dp. Text occupies roughly 1.25x its point size once leading
+     * is counted.
+     *
+     * The small faces deliberately keep their number closer in size to the lines beneath it
+     * than they once did. A 32sp number over 11sp and 9sp lines meant the caption was a
+     * third the size of what it captioned, so raising the overall scale fed the number
+     * first and left the readable content behind.
+     */
+    private val MINI_LINES = mapOf(
+        WidgetRows.Row.NUMBER to 36f,
+        WidgetRows.Row.BAND to 14f,
+        WidgetRows.Row.WINDOW to 18f,
+        WidgetRows.Row.PEAK_AVERAGE to 15f,
+    )
+
+    /**
+     * The large face. Band shares the number's row and peak/average share the window line,
+     * so neither adds height of its own.
+     */
+    private val FULL_LINES = mapOf(
+        WidgetRows.Row.NUMBER to 68f,
+        WidgetRows.Row.ADVICE to 16f,
+        WidgetRows.Row.WINDOW to 19f,
+        WidgetRows.Row.TOMORROW to 16f,
+        WidgetRows.Row.FOOTER to 13f,
+    )
+
+    /** The number sits beside these rather than above them, so it costs no height. */
+    private val COMPACT_LINES = mapOf(
+        WidgetRows.Row.BAND to 14f,
+        WidgetRows.Row.ADVICE to 14f,
+        WidgetRows.Row.WINDOW to 19f,
+        WidgetRows.Row.PEAK_AVERAGE to 14f,
+        WidgetRows.Row.TOMORROW to 14f,
+        WidgetRows.Row.FOOTER to 13f,
+    )
+
+    private fun lines(face: WidgetFace): Map<WidgetRows.Row, Float> = when (face) {
+        WidgetFace.LARGE -> FULL_LINES
+        WidgetFace.COMPACT -> COMPACT_LINES
+        WidgetFace.MINI -> MINI_LINES
+    }
+
+    /** Padding, plus the fixed spacers between the large face's blocks. */
+    private fun padding(face: WidgetFace): Float = when (face) {
+        WidgetFace.LARGE -> 36f
+        WidgetFace.COMPACT -> 16f
+        WidgetFace.MINI -> 6f
+    }
+
+    /**
+     * What a face's visible rows occupy at 100%, in dp.
+     *
+     * @param fontScale the device's own text-size setting. `sp` is multiplied by it before
+     *   anything here applies, so leaving it out made every estimate too small on a phone
+     *   whose system font is already enlarged.
+     */
+    fun contentDp(face: WidgetFace, rows: WidgetRows, fontScale: Float = 1f): Float =
+        (rows.contentDp(lines(face)) + padding(face)) * fontScale
+
+    /**
+     * The height each small face has, derived from where it was seen to overflow.
+     *
+     * The 1x1 overflowed above 120% and the 2x1 above 110%, both drawing their default
+     * rows. Rather than freeze those as ceilings on the setting — which would have been
+     * wrong the moment a row was added or removed — they are read backwards into the height
+     * each face must have had, and [contentDp] then does the arithmetic for any row set.
+     * One measurement per face, generalised by the line heights.
+     *
+     * This is why fewer rows buys larger text: the budget is fixed, so a shorter row set
+     * divides into it further.
+     *
+     * The two disagree by about 7% about what one cell of height is, which is the error in
+     * the line estimates showing through. Each face keeps its own figure rather than a
+     * shared average, since each was measured against the face it constrains.
+     */
+    val budgetDp: Map<WidgetFace, Float> = mapOf(
+        WidgetFace.MINI to contentDp(WidgetFace.MINI, WidgetFace.MINI.defaults) * 1.2f,
+        WidgetFace.COMPACT to contentDp(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults) * 1.1f,
+        // No observed overflow: the 4x2 has real room, and what it has is better read from
+        // the size the launcher reports than from a measurement never taken.
+        WidgetFace.LARGE to Float.POSITIVE_INFINITY,
+    )
+
+    /**
+     * The scale a face will really draw at, which is the requested one only when there is
+     * room for it.
+     *
+     * @param availableDp the height the launcher says the widget got. Narrows the
+     *   calibrated budget but never widens it — a generous cell does not make the line
+     *   estimates any more trustworthy. Left out by a caller that cannot measure one.
+     * @param verticalInsetDp how far the background is held back top and bottom. Comes
+     *   straight off the height, since a background the content is drawn inside is the
+     *   room the content actually has.
+     */
+    fun drawnScale(
+        face: WidgetFace,
+        rows: WidgetRows,
+        requested: Float,
+        fontScale: Float = 1f,
+        availableDp: Float = Float.POSITIVE_INFINITY,
+        verticalInsetDp: Float = 0f,
+    ): Float = WidgetAppearance.fitScale(
+        requested = requested,
+        // Floored above zero rather than at it: fitScale reads a non-positive height as
+        // "this caller cannot measure itself" and hands back the requested scale, which
+        // for a face inset to nothing is the one answer that would certainly be wrong.
+        available = (minOf(budgetDp.getValue(face), availableDp) - 2 * verticalInsetDp)
+            .coerceAtLeast(MIN_AVAILABLE_DP),
+        neededAtUnitScale = contentDp(face, rows, fontScale),
+    )
+
+    private const val MIN_AVAILABLE_DP = 1f
+}

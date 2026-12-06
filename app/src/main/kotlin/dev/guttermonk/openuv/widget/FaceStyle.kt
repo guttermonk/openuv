@@ -1,15 +1,19 @@
 package dev.guttermonk.openuv.widget
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.color.ColorProvider as dayNight
 import androidx.glance.unit.ColorProvider
 import dev.guttermonk.openuv.core.Staleness
 import dev.guttermonk.openuv.core.UvBand
+import dev.guttermonk.openuv.core.ui.FaceGeometry
 import dev.guttermonk.openuv.core.ui.ResolvedTone
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
+import dev.guttermonk.openuv.core.ui.WidgetFace
 import dev.guttermonk.openuv.core.ui.WidgetRows
 
 /**
@@ -25,15 +29,17 @@ internal data class FaceStyle(
     val secondaryText: ColorProvider,
     val muted: ColorProvider,
     val warning: ColorProvider,
+    /** How far the painted background is held back from the cell, per axis. */
+    val insetX: Dp,
+    val insetY: Dp,
+    /** `null` leaves the corners to the launcher, which is the default. */
+    val cornerRadius: Dp?,
     val scale: Float,
     /**
-     * Which optional lines the small faces still have room for at this scale. Decided in
-     * `:core` where it can be tested, rather than by each composable guessing.
+     * Which rows to draw: the user's choice for this face, already normalised against what
+     * the face can render and how many it has room for. A composable can trust it — there
+     * is no second gate to consult, and nothing here will be silently dropped later.
      */
-    val showsBandLabel: Boolean,
-    val showsFooter: Boolean,
-    val showsMiniPeak: Boolean,
-    /** Which rows the user has asked to see. */
     val rows: WidgetRows,
 ) {
     /** Every font size on every face goes through here, so one setting moves all of them. */
@@ -48,91 +54,47 @@ internal data class FaceStyle(
 
     companion object {
         /**
-         * Line heights at 100%, in dp. Text occupies roughly 1.25x its point size once
-         * leading is counted.
+         * The scale a face will really draw at, which is the requested one only when there
+         * is room for it.
          *
-         * The small faces deliberately keep their number closer in size to the lines
-         * beneath it than they once did. A 32sp number over 11sp and 9sp lines meant the
-         * caption was a third the size of what it captioned, so raising the overall scale
-         * fed the number first and left the readable content behind.
+         * Shared with the settings screen so it can say so out loud. A slider that reads
+         * 140% while the widget draws 110% is the complaint that prompted all of this, and
+         * the honest fix is to show the number rather than to quietly clamp the setting.
+         *
+         * The geometry behind it lives in [FaceGeometry], over in `:core`, where "every row
+         * set a face permits actually fits" is a test rather than a hope.
          */
-        private val MINI_LINES = mapOf(
-            WidgetRows.Row.NUMBER to 36f,
-            WidgetRows.Row.WINDOW to 18f,
-            WidgetRows.Row.PEAK_AVERAGE to 15f,
+        fun drawnScale(
+            appearance: WidgetAppearance,
+            face: WidgetFace,
+            fontScale: Float,
+            availableDp: Float = Float.POSITIVE_INFINITY,
+        ): Float = FaceGeometry.drawnScale(
+            face = face,
+            rows = appearance.rowsFor(face),
+            requested = appearance.textScaleFor(face),
+            fontScale = fontScale,
+            availableDp = availableDp,
+            verticalInsetDp = appearance.effectiveInsetY,
         )
 
         /**
-         * The large face. Band shares the number's row and peak/average share the window
-         * line, so neither adds height of its own.
-         */
-        private val FULL_LINES = mapOf(
-            WidgetRows.Row.NUMBER to 68f,
-            WidgetRows.Row.ADVICE to 16f,
-            WidgetRows.Row.WINDOW to 19f,
-            WidgetRows.Row.TOMORROW to 16f,
-            WidgetRows.Row.FOOTER to 13f,
-        )
-
-        private val COMPACT_LINES = mapOf(
-            WidgetRows.Row.BAND to 14f,
-            WidgetRows.Row.WINDOW to 19f,
-            WidgetRows.Row.PEAK_AVERAGE to 14f,
-            WidgetRows.Row.FOOTER to 13f,
-        )
-
-        /**
-         * What a face's visible rows occupy at 100%, in dp. Turning a row off therefore
-         * buys room for the rest rather than just leaving a gap.
-         */
-        /**
-         * @param fontScale the device's own text-size setting. `sp` is multiplied by it
-         *   before anything here applies, so leaving it out made every estimate too small
-         *   on a phone whose system font is already enlarged.
-         */
-        fun miniContentDp(rows: WidgetRows, fontScale: Float): Float =
-            (rows.contentDp(MINI_LINES) + MINI_PADDING) * fontScale
-
-        fun compactContentDp(rows: WidgetRows, fontScale: Float): Float =
-            (rows.contentDp(COMPACT_LINES) + COMPACT_PADDING) * fontScale
-
-        fun fullContentDp(rows: WidgetRows, fontScale: Float): Float =
-            (rows.contentDp(FULL_LINES) + FULL_PADDING) * fontScale
-
-        private const val MINI_PADDING: Float = 6f
-        private const val COMPACT_PADDING: Float = 16f
-
-        /** Padding plus the three fixed spacers between the large face's blocks. */
-        private const val FULL_PADDING: Float = 36f
-
-        /**
-         * Hard ceilings on the small faces, observed rather than calculated.
-         *
-         * These are the points at which each face was seen to overflow on a device: the
-         * 1x1 above 120%, the 2x1 above 110%. Several attempts to derive them from line
-         * heights and the size the launcher reports were wrong in both directions, so the
-         * measurements stand in front of the arithmetic.
-         *
-         * The fitting still runs and can shrink below these — a smaller cell or a larger
-         * system font should still be accommodated — but it cannot raise them. The large
-         * face has real room and keeps the full range.
-         */
-        const val MINI_MAX_SCALE: Float = 1.2f
-        const val COMPACT_MAX_SCALE: Float = 1.1f
-
-        /**
-         * @param fitLimit the largest scale this face has room for, from
-         *   [WidgetAppearance.fitScale]. Omitted by faces that cannot measure themselves,
-         *   which then keep the requested scale and fall back on shedding lines.
+         * @param availableDp see [drawnScale].
+         * @param fontScale the device's system text scale.
          */
         fun of(
             appearance: WidgetAppearance,
-            fitLimit: Float = Float.POSITIVE_INFINITY,
+            face: WidgetFace,
+            availableDp: Float = Float.POSITIVE_INFINITY,
+            fontScale: Float = 1f,
         ): FaceStyle {
             val alpha = appearance.effectiveOpacity
-            // Shrink to fit before considering dropping anything, and judge what still
-            // fits against the scale actually being drawn rather than the one requested.
-            val scale = minOf(appearance.effectiveTextScale, fitLimit)
+            val rows = appearance.rowsFor(face)
+
+            // Shrink to fit rather than drop a row the user explicitly asked for. Dropping
+            // is what the cap is for, and it happens in the settings screen where it is
+            // visible, not here where it would look like the setting had been ignored.
+            val scale = drawnScale(appearance, face, fontScale, availableDp)
 
             val surface = when (appearance.background) {
                 // Transparent still has to be a colour: Glance needs something to set, and
@@ -162,11 +124,11 @@ internal data class FaceStyle(
                 secondaryText = text(UvColors.LIGHT_SECONDARY, UvColors.DARK_SECONDARY),
                 muted = text(UvColors.LIGHT_MUTED, UvColors.DARK_MUTED),
                 warning = text(UvColors.LIGHT_WARNING, UvColors.DARK_WARNING),
+                insetX = appearance.effectiveInsetX.dp,
+                insetY = appearance.effectiveInsetY.dp,
+                cornerRadius = appearance.effectiveCornerRadius?.dp,
                 scale = scale,
-                showsBandLabel = WidgetAppearance.showsBandLabel(scale),
-                showsFooter = WidgetAppearance.showsFooter(scale),
-                showsMiniPeak = WidgetAppearance.showsMiniPeak(scale),
-                rows = appearance.rows,
+                rows = rows,
             )
         }
     }

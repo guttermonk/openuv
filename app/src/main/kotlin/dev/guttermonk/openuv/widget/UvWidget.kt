@@ -5,8 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
@@ -18,6 +18,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -34,7 +35,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import dev.guttermonk.openuv.R
 import dev.guttermonk.openuv.UvGraph
-import dev.guttermonk.openuv.core.ui.WidgetAppearance
+import dev.guttermonk.openuv.core.ui.WidgetFace
 import dev.guttermonk.openuv.WidgetSnapshot
 import dev.guttermonk.openuv.config.ConfigActivity
 import dev.guttermonk.openuv.core.Staleness
@@ -87,47 +88,66 @@ class UvWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun Face(snapshot: WidgetSnapshot) {
+    // Dragged below two cells of height this draws CompactFace, so it reads that face's
+    // settings as well: there is one 2x1 configuration, however a widget arrived at 2x1.
     val compact = LocalSize.current.height < 80.dp
-    val rows = snapshot.appearance.rows
-    val fontScale = LocalContext.current.resources.configuration.fontScale
 
     UvFace(
         snapshot,
-        compact = compact,
-        fitLimit = minOf(
-            // Dragged down to two cells this draws CompactFace, so it inherits that face's
-            // measured ceiling rather than the large face's full range.
-            if (compact) FaceStyle.COMPACT_MAX_SCALE else WidgetAppearance.MAX_TEXT_SCALE,
-            WidgetAppearance.fitScale(
-                requested = snapshot.appearance.effectiveTextScale,
-                available = LocalSize.current.height.value,
-                neededAtUnitScale = if (compact) {
-                    FaceStyle.compactContentDp(rows, fontScale)
-                } else {
-                    FaceStyle.fullContentDp(rows, fontScale)
-                },
-            ),
-        ),
+        face = if (compact) WidgetFace.COMPACT else WidgetFace.LARGE,
+        availableDp = LocalSize.current.height.value,
+        fontScale = LocalContext.current.resources.configuration.fontScale,
     )
 }
 
 /**
  * The shared chrome: background, tap target, and the choice of face.
  *
- * [UvCompactWidget] renders this with `compact = true` unconditionally, so the dedicated
+ * [UvCompactWidget] renders this as [WidgetFace.COMPACT] unconditionally, so the dedicated
  * 2x1 provider and this widget resized down to 2x1 produce the same thing.
  */
 @Composable
 internal fun UvFace(
     snapshot: WidgetSnapshot,
-    compact: Boolean,
-    fitLimit: Float = Float.POSITIVE_INFINITY,
+    face: WidgetFace,
+    availableDp: Float = Float.POSITIVE_INFINITY,
+    fontScale: Float = 1f,
 ) {
-    val style = FaceStyle.of(snapshot.appearance, fitLimit)
+    val style = FaceStyle.of(snapshot.appearance, face, availableDp, fontScale)
+    val compact = face != WidgetFace.LARGE
+
+    WidgetSurface(style, snapshot, contentPadding = if (compact) 8.dp else 12.dp) {
+        when (snapshot) {
+            is WidgetSnapshot.NeedsLocation -> SetupFace(style)
+            is WidgetSnapshot.Ready -> when (val model = snapshot.model) {
+                is WidgetModel.Blank -> BlankFace(model, style)
+                is WidgetModel.Ready -> if (compact) CompactFace(model, style) else FullFace(model, style)
+            }
+        }
+    }
+}
+
+/**
+ * The painted surface every face sits on.
+ *
+ * Two boxes rather than one because the inset and the content padding have to nest: Glance
+ * turns `padding` into the view's own padding and draws a background behind it, so a single
+ * modifier chain cannot express "hold the paint back from the cell, then pad inside it"
+ * however the calls are ordered. The outer box stays transparent and full-bleed.
+ */
+@Composable
+internal fun WidgetSurface(
+    style: FaceStyle,
+    snapshot: WidgetSnapshot,
+    contentPadding: Dp,
+    content: @Composable () -> Unit,
+) {
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(style.surface)
+            // Marked on the outer box: this is the view the system treats as the widget
+            // background, and the whole cell should answer a tap even where an inset has
+            // left part of it unpainted.
             .appWidgetBackground()
             // On the setup face a tap must lead somewhere actionable; refreshing a widget
             // that has no location configured would do precisely nothing.
@@ -138,16 +158,27 @@ internal fun UvFace(
                     actionRunCallback<RefreshAction>()
                 },
             )
-            .padding(if (compact) 8.dp else 12.dp),
+            .padding(horizontal = style.insetX, vertical = style.insetY),
     ) {
-        when (snapshot) {
-            is WidgetSnapshot.NeedsLocation -> SetupFace(style)
-            is WidgetSnapshot.Ready -> when (val model = snapshot.model) {
-                is WidgetModel.Blank -> BlankFace(model, style)
-                is WidgetModel.Ready -> if (compact) CompactFace(model, style) else FullFace(model, style)
-            }
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .surfaceFill(style)
+                .padding(contentPadding),
+        ) {
+            content()
         }
     }
+}
+
+/**
+ * Fill and corners. A null radius sets nothing at all, leaving Android 12's own rounding
+ * in place — which is what every version before this did, and so what the default must
+ * keep doing. An explicit radius needs API 31 regardless; below that Glance ignores it.
+ */
+internal fun GlanceModifier.surfaceFill(style: FaceStyle): GlanceModifier {
+    val filled = background(style.surface)
+    return style.cornerRadius?.let { filled.cornerRadius(it) } ?: filled
 }
 
 @Composable
@@ -276,20 +307,46 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
 
     Row(
         modifier = GlanceModifier.fillMaxSize(),
+        // Centred as a group, which is not the same as centring the text. The column below
+        // keeps its lines left-aligned against each other; what moves is the block itself.
+        // Previously the column took defaultWeight and so filled the whole remaining width,
+        // which left every line hugging the number and all the slack stranded on the right.
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Headline(model, size = 30, style = style)
         Spacer(GlanceModifier.width(8.dp))
 
-        Column(modifier = GlanceModifier.defaultWeight()) {
+        // No defaultWeight: the column is as wide as its longest line, which is what lets
+        // the pair of them be centred. Every line is still capped at one, so a line that
+        // outgrows the widget is ellipsised at the edge rather than wrapping.
+        Column {
             // Every line here is capped at one. The face has a fixed budget of four, so a
-            // string that wraps does not just look cramped — it pushes the footer out of
+            // string that wraps does not just look cramped — it pushes the last row out of
             // the widget entirely. Any of these can grow: a longer locale, a 140% text
             // scale, or simply "8:34am → 5:58pm" on a two-cell widget.
-            if (style.showsBandLabel && style.rows.band) {
+            if (style.rows.band) {
                 Text(
                     text = model.band.label.uppercase(Locale.ROOT),
                     style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
+                    maxLines = 1,
+                )
+            }
+
+            // Not shown by default here, but offerable: four rows is the budget, and
+            // someone may well rather read what to do than which band it is.
+            if (style.rows.advice) {
+                Text(
+                    text = context.getString(protectionText(model.protection)),
+                    style = TextStyle(
+                        fontSize = style.sp(11),
+                        fontWeight = FontWeight.Medium,
+                        color = if (model.todayEndedAt != null) {
+                            style.muted
+                        } else {
+                            style.headline(model.band, model.staleness)
+                        },
+                    ),
                     maxLines = 1,
                 )
             }
@@ -319,13 +376,32 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                 model.todayPeak?.let { peak ->
                     Text(
                         text = "peak $peak" + (model.todayAverage?.let { " · avg $it" } ?: ""),
-                        style = TextStyle(fontSize = style.sp(9), color = style.secondaryText),
+                        style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
                         maxLines = 1,
                     )
                 }
             }
 
-            if (style.showsFooter && style.rows.footer) {
+            // Tomorrow without its peak: the full face has width for all three figures,
+            // this one does not, and the hours are the part that changes a plan.
+            if (style.rows.tomorrow) {
+                Text(
+                    text = buildString {
+                        append(context.getString(R.string.tomorrow))
+                        append(" · ")
+                        val tomorrow = model.tomorrow
+                        when {
+                            !model.tomorrowKnown -> append(context.getString(R.string.no_forecast))
+                            tomorrow == null -> append(context.getString(R.string.no_window_inline))
+                            else -> append("${tomorrow.start} → ${tomorrow.end}")
+                        }
+                    },
+                    style = TextStyle(fontSize = style.sp(10), color = style.muted),
+                    maxLines = 1,
+                )
+            }
+
+            if (style.rows.footer) {
                 Text(
                     text = model.footer,
                     style = TextStyle(fontSize = style.sp(10), color = footerColor(model, style)),

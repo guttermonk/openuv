@@ -12,7 +12,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.LocalSize
 import dev.guttermonk.openuv.UvGraph
-import dev.guttermonk.openuv.core.ui.WidgetAppearance
+import dev.guttermonk.openuv.core.ui.WidgetFace
 import dev.guttermonk.openuv.work.RefreshScheduler
 
 /**
@@ -43,18 +43,9 @@ class UvCompactWidget : GlanceAppWidget() {
             val snapshot by snapshots.collectAsState(initial = initial)
             UvFace(
                 snapshot,
-                compact = true,
-                fitLimit = minOf(
-                    FaceStyle.COMPACT_MAX_SCALE,
-                    WidgetAppearance.fitScale(
-                        requested = snapshot.appearance.effectiveTextScale,
-                        available = LocalSize.current.height.value,
-                        neededAtUnitScale = FaceStyle.compactContentDp(
-                            snapshot.appearance.rows,
-                            LocalContext.current.resources.configuration.fontScale,
-                        ),
-                    ),
-                ),
+                face = WidgetFace.COMPACT,
+                availableDp = LocalSize.current.height.value,
+                fontScale = LocalContext.current.resources.configuration.fontScale,
             )
         }
     }

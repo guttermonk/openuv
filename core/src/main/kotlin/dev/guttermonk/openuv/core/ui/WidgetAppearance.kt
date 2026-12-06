@@ -42,8 +42,9 @@ enum class WidgetTextTone(val slug: String) {
  * The UV number is not here: a widget showing nothing is not a configuration anyone wants,
  * and every other row is a refinement of it.
  *
- * Rows a given size does not have are simply ignored by it — the 1x1 has no advice line or
- * footer to hide. Each flag means "show this where it exists".
+ * A set on its own says nothing about whether a given face can honour it — that is
+ * [WidgetFace]'s job. Always read one back through [WidgetAppearance.rowsFor], which
+ * normalises it for the face asking.
  */
 data class WidgetRows(
     val band: Boolean = true,
@@ -71,18 +72,271 @@ data class WidgetRows(
         Row.FOOTER -> footer
     }
 
-    enum class Row { NUMBER, BAND, ADVICE, WINDOW, PEAK_AVERAGE, TOMORROW, FOOTER }
+    /** How many optional rows are on. The number is excluded: it is never a choice. */
+    val shown: Int get() = Row.OPTIONAL.count(::shows)
+
+    fun with(row: Row, on: Boolean): WidgetRows = when (row) {
+        // Silently ignored rather than rejected: the number is drawn by every face
+        // unconditionally, so there is no state here for a caller to set.
+        Row.NUMBER -> this
+        Row.BAND -> copy(band = on)
+        Row.ADVICE -> copy(advice = on)
+        Row.WINDOW -> copy(window = on)
+        Row.PEAK_AVERAGE -> copy(peakAverage = on)
+        Row.TOMORROW -> copy(tomorrow = on)
+        Row.FOOTER -> copy(footer = on)
+    }
+
+    /** Per-row `and`. Used to carry a user's old choices into a narrower set of defaults. */
+    infix fun and(other: WidgetRows): WidgetRows = WidgetRows(
+        band = band && other.band,
+        advice = advice && other.advice,
+        window = window && other.window,
+        peakAverage = peakAverage && other.peakAverage,
+        tomorrow = tomorrow && other.tomorrow,
+        footer = footer && other.footer,
+    )
+
+    /** [slug] is the persisted form, for the same reason [WidgetBackground.slug] is. */
+    enum class Row(val slug: String) {
+        NUMBER("number"),
+        BAND("band"),
+        ADVICE("advice"),
+        WINDOW("window"),
+        PEAK_AVERAGE("peak_average"),
+        TOMORROW("tomorrow"),
+        FOOTER("footer"),
+        ;
+
+        companion object {
+            /** Every row a user can actually turn on or off, in the order faces draw them. */
+            val OPTIONAL: List<Row> = entries.filterNot { it == NUMBER }
+        }
+    }
+
+    companion object {
+        val NONE = WidgetRows(
+            band = false,
+            advice = false,
+            window = false,
+            peakAverage = false,
+            tomorrow = false,
+            footer = false,
+        )
+    }
 }
 
+/**
+ * The three widgets, each with its own row budget.
+ *
+ * Rows are configured per face rather than once globally, because a single set could only
+ * ever be honoured by the largest. A global switch reading "Protection advice: on" while
+ * the 1x1 silently ignored it was worse than not offering the choice.
+ *
+ * [cap] is what makes the per-face choice safe. Line heights differ, so a count is only a
+ * proxy for height — but it is the one a user can see and reason about, and it bounds the
+ * worst case tightly enough to keep the result legible.
+ *
+ * Legible, specifically, rather than merely unclipped: six rows on the compact face do fit,
+ * at [WidgetAppearance.MIN_TEXT_SCALE], where its smallest line lands at 8sp on a two-cell
+ * widget. The floor stops the clipping; the cap is what stops the answer being "everything
+ * at once, all of it tiny". See `FaceGeometryTest`, which pins both claims down.
+ */
+enum class WidgetFace(
+    val slug: String,
+    /** Rows this face is physically able to draw. */
+    val optional: Set<WidgetRows.Row>,
+    /** How many of [optional] may be on at once; `null` for no limit. */
+    val cap: Int?,
+    val defaults: WidgetRows,
+) {
+    /** 4x2 down to 2x1. Six rows fit at the default scale, so nothing is capped. */
+    LARGE("large", ALL_OPTIONAL, null, WidgetRows()),
+
+    /**
+     * 2x1. Four lines beside the number, which is what it has always drawn — so the cap
+     * costs nobody a row and only opens up substitution: advice in place of the band, say.
+     */
+    COMPACT(
+        "compact",
+        ALL_OPTIONAL,
+        4,
+        WidgetRows(
+            band = true,
+            advice = false,
+            window = true,
+            peakAverage = true,
+            tomorrow = false,
+            footer = true,
+        ),
+    ),
+
+    /**
+     * 1x1. Two lines under the number.
+     *
+     * Advice, tomorrow and the footer are absent rather than merely capped: one cell is
+     * about eleven characters wide, and "Shade at midday · shirt · hat · SPF 30+" truncates
+     * to "Sha…" there. Offering a row that can only be shown uselessly would recreate the
+     * dishonesty this split was meant to fix.
+     */
+    MINI(
+        "mini",
+        setOf(WidgetRows.Row.BAND, WidgetRows.Row.WINDOW, WidgetRows.Row.PEAK_AVERAGE),
+        2,
+        WidgetRows(
+            band = false,
+            advice = false,
+            window = true,
+            peakAverage = true,
+            tomorrow = false,
+            footer = false,
+        ),
+    ),
+    ;
+
+    /**
+     * Whether [row] may be switched on. False once the cap is reached, which the screen
+     * shows by disabling the remaining switches rather than letting a tap do nothing.
+     */
+    fun canEnable(rows: WidgetRows, row: WidgetRows.Row): Boolean = when {
+        row !in optional -> false
+        cap == null -> true
+        // Already on: it can always be turned off and back on again.
+        rows.shows(row) -> true
+        else -> normalize(rows).shown < cap
+    }
+
+    /**
+     * The nearest row set this face can actually draw.
+     *
+     * Applied on both read and write. The screen will not produce an illegal set, but
+     * stored preferences outlive the code that wrote them — a set carried over from a
+     * version with different caps, or simply edited by hand, must still render.
+     */
+    fun normalize(rows: WidgetRows): WidgetRows {
+        var result = rows
+        WidgetRows.Row.OPTIONAL
+            .filterNot { it in optional }
+            .forEach { result = result.with(it, false) }
+
+        if (cap != null) {
+            for (row in SHED_ORDER) {
+                if (result.shown <= cap) break
+                result = result.with(row, false)
+            }
+        }
+        return result
+    }
+
+    /**
+     * This face's rows for someone upgrading from the single global set.
+     *
+     * Starts from the defaults and subtracts whatever the user had explicitly hidden, so an
+     * intent like "I never want the footer" survives while the arrangement each face is
+     * known to have room for is restored. Taking the old set wholesale would be worse: it
+     * defaulted to all six on, which no small face could honour, so almost every install
+     * would arrive over its cap and have two rows shed by [normalize] instead.
+     */
+    fun adopt(legacy: WidgetRows): WidgetRows = normalize(defaults and legacy)
+
+    companion object {
+        fun fromSlug(slug: String?): WidgetFace? = entries.firstOrNull { it.slug == slug }
+
+        /**
+         * Least missed first, for a set that arrives over its cap.
+         *
+         * The window times are last because they are the one row the widget exists to show,
+         * and the band is shed before the figures because the number's colour already
+         * encodes it.
+         */
+        private val SHED_ORDER = listOf(
+            WidgetRows.Row.FOOTER,
+            WidgetRows.Row.TOMORROW,
+            WidgetRows.Row.BAND,
+            WidgetRows.Row.ADVICE,
+            WidgetRows.Row.PEAK_AVERAGE,
+            WidgetRows.Row.WINDOW,
+        )
+    }
+}
+
+/**
+ * Spelled out as a private top-level value rather than a companion one: an enum constant's
+ * arguments are evaluated before its own companion object is initialised, so referring to
+ * `WidgetFace.ALL_OPTIONAL` from the constants above would read null.
+ */
+private val ALL_OPTIONAL: Set<WidgetRows.Row> = WidgetRows.Row.OPTIONAL.toSet()
+
+/** What one face draws and how large. Both are per face; colours are not. */
+data class FaceSettings(
+    val rows: WidgetRows,
+    val textScale: Float = WidgetAppearance.DEFAULT_TEXT_SCALE,
+) {
+    companion object {
+        fun defaults(face: WidgetFace): FaceSettings = FaceSettings(face.defaults)
+    }
+}
+
+/**
+ * Everything the user can change about how a widget looks.
+ *
+ * Split deliberately: rows and text size are per face, because they compete for a height
+ * that differs by a factor of four between the 1x1 and the 4x2. Background, opacity and
+ * text colour are global, because nothing about them depends on how much room there is.
+ */
 data class WidgetAppearance(
-    val rows: WidgetRows = WidgetRows(),
+    val large: FaceSettings = FaceSettings.defaults(WidgetFace.LARGE),
+    val compact: FaceSettings = FaceSettings.defaults(WidgetFace.COMPACT),
+    val mini: FaceSettings = FaceSettings.defaults(WidgetFace.MINI),
     val background: WidgetBackground = WidgetBackground.FOLLOW_APP,
     /** 0f transparent to 1f opaque. Applies to the background only. */
     val opacity: Float = DEFAULT_OPACITY,
     val textTone: WidgetTextTone = WidgetTextTone.AUTOMATIC,
-    /** Multiplier on every font size on the face. */
-    val textScale: Float = DEFAULT_TEXT_SCALE,
+    /**
+     * How far the drawn background is held back from the cell it was given, in dp.
+     *
+     * Expressed as an inset rather than a width or a height because a widget is not given
+     * a size it can choose: the launcher hands it a cell, and all the widget can do is
+     * decline to paint some of it. Separate on each axis, since the thing that usually
+     * wants narrowing is a 4x2's width rather than its height.
+     */
+    val insetX: Float = DEFAULT_INSET,
+    val insetY: Float = DEFAULT_INSET,
+    /**
+     * Corner radius in dp, or `null` to leave it to the launcher.
+     *
+     * `null` is the default and means nothing is set at all, which is what every version up
+     * to now did — on Android 12 and later the system rounds a widget background to match
+     * the rest of the home screen, and overriding that should be a choice rather than a
+     * side effect of the setting appearing.
+     */
+    val cornerRadius: Float? = null,
 ) {
+    fun settings(face: WidgetFace): FaceSettings = when (face) {
+        WidgetFace.LARGE -> large
+        WidgetFace.COMPACT -> compact
+        WidgetFace.MINI -> mini
+    }
+
+    /** The stored rows, made legal for the face that is about to draw them. */
+    fun rowsFor(face: WidgetFace): WidgetRows = face.normalize(settings(face).rows)
+
+    fun textScaleFor(face: WidgetFace): Float =
+        settings(face).textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+
+    /** Changes one face, normalising whatever comes back so no illegal set can be stored. */
+    fun mapFace(
+        face: WidgetFace,
+        transform: (FaceSettings) -> FaceSettings,
+    ): WidgetAppearance {
+        val updated = transform(settings(face)).let { it.copy(rows = face.normalize(it.rows)) }
+        return when (face) {
+            WidgetFace.LARGE -> copy(large = updated)
+            WidgetFace.COMPACT -> copy(compact = updated)
+            WidgetFace.MINI -> copy(mini = updated)
+        }
+    }
+
     /**
      * Opacity as the face should apply it: zero when the background is off, regardless of
      * what the slider says. Leaving a stored value to be applied to a background that is
@@ -91,25 +345,12 @@ data class WidgetAppearance(
     val effectiveOpacity: Float
         get() = if (background == WidgetBackground.NONE) 0f else opacity.coerceIn(0f, 1f)
 
-    val effectiveTextScale: Float
-        get() = textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+    val effectiveInsetX: Float get() = insetX.coerceIn(0f, MAX_INSET)
 
-    /**
-     * Whether a face with a fixed line budget still has room for its least important lines.
-     *
-     * The small faces cannot grow: a 2x1 has four lines and a 1x1 has three, and bigger
-     * type does not make the cell bigger. Past these points the content has to go somewhere,
-     * and the only choices are to truncate every line — "Safe today" became "Sa…" — or to
-     * drop one and keep the rest legible. Dropping is the better failure: the band is
-     * already encoded in the number's colour, and the source and age are the least urgent
-     * thing on the face.
-     */
-    val showsBandLabel: Boolean get() = showsBandLabel(effectiveTextScale)
+    val effectiveInsetY: Float get() = insetY.coerceIn(0f, MAX_INSET)
 
-    val showsFooter: Boolean get() = showsFooter(effectiveTextScale)
-
-    /** The 1x1 is tighter still, and its third line is the first thing it can spare. */
-    val showsMiniPeak: Boolean get() = showsMiniPeak(effectiveTextScale)
+    val effectiveCornerRadius: Float?
+        get() = cornerRadius?.coerceIn(0f, MAX_CORNER_RADIUS)
 
     /**
      * Which way the text should actually lean.
@@ -134,35 +375,36 @@ data class WidgetAppearance(
         const val DEFAULT_OPACITY: Float = 1f
         const val DEFAULT_TEXT_SCALE: Float = 1f
 
+        /** Zero, so the background fills its cell exactly as it always has. */
+        const val DEFAULT_INSET: Float = 0f
+
         /**
-         * Bounds on the scale. Below the floor the 1x1's 8sp footer stops being legible;
+         * Enough to make a visible margin on any cell without being able to inset a 1x1
+         * out of existence — 24 a side off one cell would leave almost nothing to paint.
+         */
+        const val MAX_INSET: Float = 24f
+
+        const val MAX_CORNER_RADIUS: Float = 36f
+
+        /**
+         * Bounds on the scale. Below the floor the 1x1's smallest line stops being legible;
          * above the ceiling the large face's longest line wraps on a four-cell widget.
          */
         const val MIN_TEXT_SCALE: Float = 0.8f
         const val MAX_TEXT_SCALE: Float = 1.4f
 
-        /** Scales past which a face starts shedding lines rather than truncating them. */
-        const val BAND_LABEL_LIMIT: Float = 1.1f
-        const val FOOTER_LIMIT: Float = 1.25f
-        const val MINI_PEAK_LIMIT: Float = 1.2f
-
-        // Taken against whatever scale a face actually ends up drawing at, which is not
-        // always the requested one — see [fitScale].
-        fun showsBandLabel(scale: Float): Boolean = scale <= BAND_LABEL_LIMIT
-
-        fun showsFooter(scale: Float): Boolean = scale <= FOOTER_LIMIT
-
-        fun showsMiniPeak(scale: Float): Boolean = scale <= MINI_PEAK_LIMIT
-
         /**
          * The largest scale at or below [requested] whose content still fits.
          *
-         * Shrinking to fit beats dropping a line, so a face that can measure itself should
-         * do this before falling back on shedding. [available] and [neededAtUnitScale] are
-         * in the same unit; the latter is what the face's lines occupy at 100%.
+         * [available] and [neededAtUnitScale] are in the same unit; the latter is what the
+         * face's visible rows occupy at 100%. Because it is computed from the rows actually
+         * on, a face showing fewer of them gets a larger answer — which is how turning a
+         * row off buys text size rather than just leaving a gap.
          *
-         * A face that cannot measure itself passes no limit and keeps the requested scale —
-         * guessing at a cell size would be worse than the shedding rules it falls back on.
+         * Note the floor: this can decline to shrink far enough. That is deliberate, since
+         * illegible is no better than clipped, and it is why [WidgetFace.cap] exists — the
+         * cap keeps the row set inside what the range between the floor and the ceiling can
+         * absorb, so the two mechanisms only ever have to cover for each other a little.
          */
         fun fitScale(
             requested: Float,
@@ -170,8 +412,6 @@ data class WidgetAppearance(
             neededAtUnitScale: Float,
         ): Float {
             if (available <= 0f || neededAtUnitScale <= 0f) return requested
-            // Never below the floor: past that the text stops being readable, and losing a
-            // line is the better trade.
             return minOf(requested, available / neededAtUnitScale)
                 .coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
         }

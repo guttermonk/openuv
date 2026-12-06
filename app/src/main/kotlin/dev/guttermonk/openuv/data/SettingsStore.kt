@@ -10,8 +10,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.guttermonk.openuv.core.DangerWindows
 import dev.guttermonk.openuv.core.SourceId
+import dev.guttermonk.openuv.core.ui.FaceSettings
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
+import dev.guttermonk.openuv.core.ui.WidgetFace
 import dev.guttermonk.openuv.core.ui.WidgetRows
 import dev.guttermonk.openuv.core.ui.WidgetTextTone
 import java.time.ZoneId
@@ -83,6 +85,9 @@ class SettingsStore(private val context: Context) {
 
         return UvSettings(
             appearance = WidgetAppearance(
+                large = decodeFace(prefs, WidgetFace.LARGE),
+                compact = decodeFace(prefs, WidgetFace.COMPACT),
+                mini = decodeFace(prefs, WidgetFace.MINI),
                 background = prefs[BACKGROUND]
                     ?.let { WidgetBackground.fromSlug(it) ?: LEGACY_BACKGROUNDS[it] }
                     ?: WidgetBackground.FOLLOW_APP,
@@ -90,15 +95,11 @@ class SettingsStore(private val context: Context) {
                 textTone = prefs[TEXT_TONE]
                     ?.let { WidgetTextTone.fromSlug(it) ?: LEGACY_TONES[it] }
                     ?: WidgetTextTone.AUTOMATIC,
-                textScale = prefs[TEXT_SCALE] ?: WidgetAppearance.DEFAULT_TEXT_SCALE,
-                rows = WidgetRows(
-                    band = prefs[ROW_BAND] ?: true,
-                    advice = prefs[ROW_ADVICE] ?: true,
-                    window = prefs[ROW_WINDOW] ?: true,
-                    peakAverage = prefs[ROW_PEAK_AVERAGE] ?: true,
-                    tomorrow = prefs[ROW_TOMORROW] ?: true,
-                    footer = prefs[ROW_FOOTER] ?: true,
-                ),
+                insetX = prefs[INSET_X] ?: WidgetAppearance.DEFAULT_INSET,
+                insetY = prefs[INSET_Y] ?: WidgetAppearance.DEFAULT_INSET,
+                // Absent means "leave the corners to the launcher", which is both the
+                // default and what choosing it again writes — by removing the key.
+                cornerRadius = prefs[CORNER_RADIUS],
             ),
             fixedLocation = location,
             followDeviceLocation = prefs[FOLLOW_LOCATION] ?: false,
@@ -106,6 +107,50 @@ class SettingsStore(private val context: Context) {
             threshold = prefs[THRESHOLD] ?: DangerWindows.DEFAULT_THRESHOLD,
         )
     }
+
+    /**
+     * One face's rows and text size.
+     *
+     * A face with nothing stored for it takes its share of the single global configuration
+     * that preceded per-face settings — see [WidgetFace.adopt]. Detected by whether *any*
+     * of its own keys is present rather than by a version number: the two are equivalent
+     * here, and a missing key is the thing actually being handled.
+     */
+    private fun decodeFace(prefs: Preferences, face: WidgetFace): FaceSettings {
+        val own = WidgetRows.Row.OPTIONAL.associateWith { prefs[rowKey(face, it)] }
+
+        val rows = if (own.values.any { it != null }) {
+            own.entries.fold(face.defaults) { rows, (row, stored) ->
+                rows.with(row, stored ?: face.defaults.shows(row))
+            }
+        } else {
+            face.adopt(legacyRows(prefs))
+        }
+
+        return FaceSettings(
+            // Normalised on the way out as well as in, so a set stored under different caps
+            // cannot reach a face that has no room for it.
+            rows = face.normalize(rows),
+            textScale = prefs[scaleKey(face)]
+                ?: prefs[LEGACY_TEXT_SCALE]
+                ?: WidgetAppearance.DEFAULT_TEXT_SCALE,
+        )
+    }
+
+    /**
+     * The row set written by 0.3.x, which stored one list for all three widgets.
+     *
+     * Absent keys read as on, which is what that version defaulted to — so a fresh install
+     * and an upgrade that changed nothing both land on each face's defaults.
+     */
+    private fun legacyRows(prefs: Preferences) = WidgetRows(
+        band = prefs[LEGACY_ROW_BAND] ?: true,
+        advice = prefs[LEGACY_ROW_ADVICE] ?: true,
+        window = prefs[LEGACY_ROW_WINDOW] ?: true,
+        peakAverage = prefs[LEGACY_ROW_PEAK_AVERAGE] ?: true,
+        tomorrow = prefs[LEGACY_ROW_TOMORROW] ?: true,
+        footer = prefs[LEGACY_ROW_FOOTER] ?: true,
+    )
 
     suspend fun setFixedLocation(location: FixedLocation) {
         context.settingsDataStore.edit { prefs ->
@@ -135,13 +180,23 @@ class SettingsStore(private val context: Context) {
             prefs[BACKGROUND] = appearance.background.slug
             prefs[OPACITY] = appearance.opacity
             prefs[TEXT_TONE] = appearance.textTone.slug
-            prefs[TEXT_SCALE] = appearance.textScale
-            prefs[ROW_BAND] = appearance.rows.band
-            prefs[ROW_ADVICE] = appearance.rows.advice
-            prefs[ROW_WINDOW] = appearance.rows.window
-            prefs[ROW_PEAK_AVERAGE] = appearance.rows.peakAverage
-            prefs[ROW_TOMORROW] = appearance.rows.tomorrow
-            prefs[ROW_FOOTER] = appearance.rows.footer
+            prefs[INSET_X] = appearance.insetX
+            prefs[INSET_Y] = appearance.insetY
+
+            val radius = appearance.cornerRadius
+            if (radius == null) prefs.remove(CORNER_RADIUS) else prefs[CORNER_RADIUS] = radius
+
+            // Every face every time, including rows a face cannot draw. Writing the whole
+            // set is what makes "has this face been configured?" answerable on read, and
+            // the legacy keys are deliberately left untouched so a downgrade still finds
+            // the configuration it wrote.
+            WidgetFace.entries.forEach { face ->
+                val rows = appearance.rowsFor(face)
+                prefs[scaleKey(face)] = appearance.settings(face).textScale
+                WidgetRows.Row.OPTIONAL.forEach { row ->
+                    prefs[rowKey(face, row)] = rows.shows(row)
+                }
+            }
         }
     }
 
@@ -159,6 +214,15 @@ class SettingsStore(private val context: Context) {
     }
 
     private companion object {
+        /**
+         * Keys built from slugs, so adding a face or a row needs no new constant and no
+         * name here depends on an identifier surviving obfuscation.
+         */
+        fun rowKey(face: WidgetFace, row: WidgetRows.Row) =
+            booleanPreferencesKey("row_${face.slug}_${row.slug}")
+
+        fun scaleKey(face: WidgetFace) = floatPreferencesKey("text_scale_${face.slug}")
+
         /**
          * Appearance settings written by 0.2.0 through 0.2.3, which stored the enum
          * constant's name. Spelled out as literals rather than read from the enum: doing
@@ -190,12 +254,19 @@ class SettingsStore(private val context: Context) {
         val BACKGROUND = stringPreferencesKey("background")
         val OPACITY = floatPreferencesKey("opacity")
         val TEXT_TONE = stringPreferencesKey("text_tone")
-        val TEXT_SCALE = floatPreferencesKey("text_scale")
-        val ROW_BAND = booleanPreferencesKey("row_band")
-        val ROW_ADVICE = booleanPreferencesKey("row_advice")
-        val ROW_WINDOW = booleanPreferencesKey("row_window")
-        val ROW_PEAK_AVERAGE = booleanPreferencesKey("row_peak_average")
-        val ROW_TOMORROW = booleanPreferencesKey("row_tomorrow")
-        val ROW_FOOTER = booleanPreferencesKey("row_footer")
+        val INSET_X = floatPreferencesKey("background_inset_x")
+        val INSET_Y = floatPreferencesKey("background_inset_y")
+        val CORNER_RADIUS = floatPreferencesKey("corner_radius")
+        /**
+         * Rows and text size as 0.3.x stored them: one set shared by all three widgets.
+         * Read only, to seed a face that has nothing of its own — see [decodeFace].
+         */
+        val LEGACY_TEXT_SCALE = floatPreferencesKey("text_scale")
+        val LEGACY_ROW_BAND = booleanPreferencesKey("row_band")
+        val LEGACY_ROW_ADVICE = booleanPreferencesKey("row_advice")
+        val LEGACY_ROW_WINDOW = booleanPreferencesKey("row_window")
+        val LEGACY_ROW_PEAK_AVERAGE = booleanPreferencesKey("row_peak_average")
+        val LEGACY_ROW_TOMORROW = booleanPreferencesKey("row_tomorrow")
+        val LEGACY_ROW_FOOTER = booleanPreferencesKey("row_footer")
     }
 }

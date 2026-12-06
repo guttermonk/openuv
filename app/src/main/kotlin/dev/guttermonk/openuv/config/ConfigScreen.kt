@@ -46,8 +46,10 @@ import dev.guttermonk.openuv.core.SourceId
 import dev.guttermonk.openuv.core.source.GeoPlace
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
+import dev.guttermonk.openuv.core.ui.WidgetFace
 import dev.guttermonk.openuv.core.ui.WidgetRows
 import dev.guttermonk.openuv.core.ui.WidgetTextTone
+import dev.guttermonk.openuv.widget.FaceStyle
 import dev.guttermonk.openuv.widget.redrawAllWidgets
 import dev.guttermonk.openuv.work.RefreshScheduler
 import java.util.Locale
@@ -99,6 +101,11 @@ fun ConfigScreen(
                 Tab(
                     selected = tab == 1,
                     onClick = { tab = 1 },
+                    text = { Text(stringResource(R.string.config_tab_widgets)) },
+                )
+                Tab(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
                     text = { Text(stringResource(R.string.config_tab_appearance)) },
                 )
             }
@@ -109,7 +116,19 @@ fun ConfigScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp),
             ) {
-                if (tab == 0) {
+                if (tab != 0) {
+                    if (tab == 1) {
+                        WidgetsTab(
+                            appearance = state.appearance,
+                            onChange = viewModel::onAppearanceChange,
+                        )
+                    } else {
+                        AppearanceTab(
+                            appearance = state.appearance,
+                            onChange = viewModel::onAppearanceChange,
+                        )
+                    }
+                } else {
                     Section(stringResource(R.string.config_location))
                     LocationSection(
                         state = state,
@@ -138,11 +157,6 @@ fun ConfigScreen(
                     ThresholdSection(
                         threshold = state.threshold,
                         onThresholdChange = viewModel::onThresholdChange,
-                    )
-                } else {
-                    AppearanceTab(
-                        appearance = state.appearance,
-                        onChange = viewModel::onAppearanceChange,
                     )
                 }
 
@@ -215,23 +229,166 @@ private fun AppearanceTab(
     }
     Hint(stringResource(R.string.config_band_note))
 
-    // Immediately above text size, because the two trade against each other: a row turned
-    // off is what buys the room for the rest to grow.
-    Section(stringResource(R.string.config_show))
-    RowToggle(R.string.config_row_band, appearance.rows.band, onChange) { it.copy(band = !it.band) }
-    RowToggle(R.string.config_row_advice, appearance.rows.advice, onChange) { it.copy(advice = !it.advice) }
-    RowToggle(R.string.config_row_window, appearance.rows.window, onChange) { it.copy(window = !it.window) }
-    RowToggle(R.string.config_row_peak, appearance.rows.peakAverage, onChange) { it.copy(peakAverage = !it.peakAverage) }
-    RowToggle(R.string.config_row_tomorrow, appearance.rows.tomorrow, onChange) { it.copy(tomorrow = !it.tomorrow) }
-    RowToggle(R.string.config_row_footer, appearance.rows.footer, onChange) { it.copy(footer = !it.footer) }
-    Hint(stringResource(R.string.config_show_note))
+    // An inset rather than a width and a height: the launcher hands out the cell, and all
+    // a widget can do is decline to paint part of it.
+    Section(stringResource(R.string.config_background_size))
+    InsetSlider(
+        label = R.string.config_inset_x,
+        value = appearance.effectiveInsetX,
+        enabled = appearance.background != WidgetBackground.NONE,
+        locale = locale,
+        onChange = { value -> onChange { it.copy(insetX = value) } },
+    )
+    InsetSlider(
+        label = R.string.config_inset_y,
+        value = appearance.effectiveInsetY,
+        enabled = appearance.background != WidgetBackground.NONE,
+        locale = locale,
+        onChange = { value -> onChange { it.copy(insetY = value) } },
+    )
+    if (appearance.effectiveInsetY > 0f) {
+        Hint(stringResource(R.string.config_inset_y_note))
+    }
+
+    Section(stringResource(R.string.config_corner_radius))
+    val radius = appearance.effectiveCornerRadius
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = radius == null,
+            // Removes the setting rather than storing a number that happens to match: the
+            // system radius differs by device, and matching it today would not match it on
+            // the next phone.
+            onClick = { onChange { it.copy(cornerRadius = null) } },
+            label = { Text(stringResource(R.string.config_corner_system)) },
+        )
+        FilterChip(
+            selected = radius != null,
+            onClick = { onChange { it.copy(cornerRadius = it.cornerRadius ?: DEFAULT_RADIUS) } },
+            label = { Text(stringResource(R.string.config_corner_custom)) },
+        )
+    }
+    Slider(
+        value = radius ?: DEFAULT_RADIUS,
+        onValueChange = { value ->
+            onChange { it.copy(cornerRadius = value.roundToInt().toFloat()) }
+        },
+        valueRange = 0f..WidgetAppearance.MAX_CORNER_RADIUS,
+        steps = 11,
+        enabled = radius != null && appearance.background != WidgetBackground.NONE,
+    )
+    Text(
+        text = radius
+            ?.let { stringResource(R.string.config_dp_value, String.format(locale, "%.0f", it)) }
+            ?: stringResource(R.string.config_corner_system_note),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    if (radius != null) {
+        Hint(stringResource(R.string.config_corner_support_note))
+    }
+}
+
+/** A radius that reads as deliberate on a widget without looking like a pill. */
+private const val DEFAULT_RADIUS = 16f
+
+@Composable
+private fun InsetSlider(
+    label: Int,
+    value: Float,
+    enabled: Boolean,
+    locale: Locale,
+    onChange: (Float) -> Unit,
+) {
+    Text(
+        text = stringResource(
+            label,
+            String.format(locale, "%.0f", value),
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Slider(
+        value = value,
+        // Whole dp: half a dp is not a distinction anything on a home screen can show.
+        onValueChange = { onChange(it.roundToInt().toFloat()) },
+        valueRange = 0f..WidgetAppearance.MAX_INSET,
+        steps = (WidgetAppearance.MAX_INSET.toInt() / 2) - 1,
+        enabled = enabled,
+    )
+}
+
+/**
+ * Rows and text size, per widget.
+ *
+ * Per widget because the three have wildly different room: six rows that fit a 4x2 cannot
+ * fit one cell, and a single shared list meant the 1x1 silently ignored half of it. The
+ * selector swaps which one is being edited rather than giving each a tab of its own, which
+ * would have put five across a phone's width.
+ */
+@Composable
+private fun WidgetsTab(
+    appearance: WidgetAppearance,
+    onChange: ((WidgetAppearance) -> WidgetAppearance) -> Unit,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    // The ordinal rather than the constant: rememberSaveable needs something it can put in
+    // a Bundle, and an enum is not that without a custom Saver.
+    var faceIndex by rememberSaveable { mutableIntStateOf(0) }
+    val face = WidgetFace.entries[faceIndex]
+    val rows = appearance.rowsFor(face)
+    val cap = face.cap
+
+    Section(stringResource(R.string.config_widget))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WidgetFace.entries.forEachIndexed { index, entry ->
+            FilterChip(
+                selected = index == faceIndex,
+                onClick = { faceIndex = index },
+                label = { Text(stringResource(faceLabel(entry))) },
+            )
+        }
+    }
+
+    Section(
+        if (cap == null) {
+            stringResource(R.string.config_show)
+        } else {
+            // The count is in the heading rather than beside the switches: it is a property
+            // of the set, and it has to stay visible once the switches below are disabled.
+            stringResource(R.string.config_show_capped, rows.shown, cap)
+        },
+    )
+
+    // Only rows this face can draw. A greyed-out "Protection advice" on the 1x1 would be
+    // honest about the limit but useless as a control, and one cell cannot show that line
+    // at any size — it is absent, not merely crowded out.
+    WidgetRows.Row.OPTIONAL.filter { it in face.optional }.forEach { row ->
+        RowToggle(
+            label = rowLabel(row),
+            checked = rows.shows(row),
+            enabled = face.canEnable(rows, row),
+            onToggle = {
+                onChange { current ->
+                    current.mapFace(face) { it.copy(rows = rows.with(row, !rows.shows(row))) }
+                }
+            },
+        )
+    }
+    Hint(
+        if (cap == null) {
+            stringResource(R.string.config_show_note)
+        } else {
+            stringResource(R.string.config_show_cap_note, cap)
+        },
+    )
 
     Section(stringResource(R.string.config_text_size))
+    val requested = appearance.textScaleFor(face)
     Slider(
-        value = appearance.textScale,
+        value = requested,
         onValueChange = { value ->
             // Snapped to 5% steps; finer than that is not perceptible at widget sizes.
-            onChange { it.copy(textScale = (value * 20).roundToInt() / 20f) }
+            onChange { current ->
+                current.mapFace(face) { it.copy(textScale = (value * 20).roundToInt() / 20f) }
+            }
         },
         valueRange = WidgetAppearance.MIN_TEXT_SCALE..WidgetAppearance.MAX_TEXT_SCALE,
         steps = 11,
@@ -239,33 +396,78 @@ private fun AppearanceTab(
     Text(
         text = stringResource(
             R.string.config_text_size_value,
-            String.format(locale, "%.0f", appearance.effectiveTextScale * 100),
+            String.format(locale, "%.0f", requested * 100),
         ),
         style = MaterialTheme.typography.bodyMedium,
     )
+
+    // What the widget will actually draw at, computed by the same code the widget uses so
+    // the two cannot disagree. Said out loud because the alternative — a slider that moves
+    // while the widget does not — reads as a bug, and it was reported as one.
+    val drawn = FaceStyle.drawnScale(
+        appearance = appearance,
+        face = face,
+        fontScale = LocalConfiguration.current.fontScale,
+    )
+    if (drawn < requested - SCALE_EPSILON) {
+        Hint(
+            stringResource(
+                R.string.config_text_size_limited,
+                String.format(locale, "%.0f", drawn * 100),
+            ),
+        )
+    }
+}
+
+/** Below a step of the slider, so rounding alone never trips the "limited" hint. */
+private const val SCALE_EPSILON = 0.01f
+
+private fun faceLabel(face: WidgetFace): Int = when (face) {
+    WidgetFace.LARGE -> R.string.config_face_large
+    WidgetFace.COMPACT -> R.string.config_face_compact
+    WidgetFace.MINI -> R.string.config_face_mini
+}
+
+private fun rowLabel(row: WidgetRows.Row): Int = when (row) {
+    WidgetRows.Row.BAND -> R.string.config_row_band
+    WidgetRows.Row.ADVICE -> R.string.config_row_advice
+    WidgetRows.Row.WINDOW -> R.string.config_row_window
+    WidgetRows.Row.PEAK_AVERAGE -> R.string.config_row_peak
+    WidgetRows.Row.TOMORROW -> R.string.config_row_tomorrow
+    WidgetRows.Row.FOOTER -> R.string.config_row_footer
+    // Never reached: the number is not in Row.OPTIONAL, which is what this iterates.
+    WidgetRows.Row.NUMBER -> R.string.config_row_number
 }
 
 /**
  * One row's visibility. The whole line toggles, not just the switch — a 40dp target in a
  * list of six is needlessly fiddly.
+ *
+ * [enabled] false means the face's cap is reached. Disabled rather than silently ignoring
+ * the tap, and the heading above carries the count that explains why.
  */
 @Composable
 private fun RowToggle(
     label: Int,
     checked: Boolean,
-    onChange: ((WidgetAppearance) -> WidgetAppearance) -> Unit,
-    toggle: (WidgetRows) -> WidgetRows,
+    enabled: Boolean,
+    onToggle: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onChange { it.copy(rows = toggle(it.rows)) } }
+            .clickable(enabled = enabled, onClick = onToggle)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(label),
             style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
             modifier = Modifier.weight(1f),
         )
         Switch(
@@ -273,6 +475,7 @@ private fun RowToggle(
             // Null so the row's own click handles it; a switch with its own handler would
             // fire twice when the row is tapped.
             onCheckedChange = null,
+            enabled = enabled,
         )
     }
 }

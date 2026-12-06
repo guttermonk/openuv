@@ -181,14 +181,27 @@ completely wrong. A cached forecast whose series no longer reaches the present i
 expired rather than merely old, since it cannot report a current reading however recently it
 was written.
 
-## The two widgets
+## The three widgets
 
-| | Cells | Shows |
-| --- | --- | --- |
-| **UV index** | 4×2, resizable to 2×1 | Number, band, `8:34 → 17:58`, peak and average, and a footer naming the source and its age |
-| **UV index (minimal)** | 1×1, fixed | Number, `8–18`, `9.4 ⌀6.9` |
+| | Cells | Rows | Shows by default |
+| --- | --- | --- | --- |
+| **UV index** | 4×2, resizable to 2×1 | all six | Number, band, protection advice, `8:34 → 17:58`, peak and average, tomorrow, and a footer naming the source and its age |
+| **UV index (compact)** | 2×1, fixed | pick 4 of 6 | Number, band, `8:34 → 17:58`, peak and average, footer |
+| **UV index (minimal)** | 1×1, fixed | pick 2 of 3 | Number, `8–18`, `9.4 ⌀6.9` |
 
-Two providers rather than two size buckets of one, because `minWidth`/`minHeight` are
+Rows are configured **per widget**, because a single shared list could only ever be honoured
+by the largest — a global switch reading "Protection advice: on" while the 1×1 quietly
+ignored it was worse than not offering the choice at all. Each one's defaults are what it has
+always drawn, so nothing changes until you change it.
+
+The caps are what make that safe. Rows differ in height, so a count is only a proxy — but it
+is the one you can see and reason about, and it keeps the result legible rather than fitting
+everything at once and shrinking it all to 8sp. Showing *fewer* than the cap buys larger
+text, since the height budget is fixed and a shorter list divides into it further; the
+settings screen names the size the widget will really draw at whenever that is below the one
+you asked for.
+
+Three providers rather than three size buckets of one, because `minWidth`/`minHeight` are
 declared per provider: a widget whose minimum is 4×2 can never be resized down to one cell.
 Both read the same cache through the same presenter, so they cannot disagree, and
 `RefreshAction` updates **both** — refreshing only the face that was tapped is the easy bug,

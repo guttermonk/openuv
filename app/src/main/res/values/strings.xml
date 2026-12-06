@@ -65,7 +65,13 @@
     <string name="config_threshold_default_note">3.0 is where the WHO first advises protection.</string>
 
     <string name="config_tab_forecast">Forecast</string>
+    <string name="config_tab_widgets">Widgets</string>
     <string name="config_tab_appearance">Appearance</string>
+
+    <string name="config_widget">Widget</string>
+    <string name="config_face_large">Large 4&#215;2</string>
+    <string name="config_face_compact">Compact 2&#215;1</string>
+    <string name="config_face_mini">Minimal 1&#215;1</string>
 
     <string name="config_background">Background</string>
     <string name="config_background_none">None</string>
@@ -77,6 +83,19 @@
     <string name="config_opacity">Opacity</string>
     <string name="config_opacity_value">%1$s%% opaque</string>
 
+    <string name="config_background_size">Background size</string>
+    <!-- %1$s is a whole number of dp held back from each side. -->
+    <string name="config_inset_x">Side margins &#8212; %1$s dp</string>
+    <string name="config_inset_y">Top and bottom margins &#8212; %1$s dp</string>
+    <string name="config_inset_y_note">A shorter background leaves less room for text, so the widget may draw smaller type to fit.</string>
+
+    <string name="config_corner_radius">Corner radius</string>
+    <string name="config_corner_system">Follow launcher</string>
+    <string name="config_corner_custom">Custom</string>
+    <string name="config_corner_system_note">Rounded to match the rest of your home screen.</string>
+    <string name="config_corner_support_note">Android 12 and later only; older versions keep the launcher\'s own shape.</string>
+    <string name="config_dp_value">%1$s dp</string>
+
     <string name="config_text_colour">Text colour</string>
     <string name="config_text_auto">Automatic</string>
     <string name="config_text_light">Light</string>
@@ -85,7 +104,12 @@
     <string name="config_band_note">The UV number keeps its WHO band colour whatever you choose here &#8212; severity should not be a matter of taste.</string>
 
     <string name="config_show">Show</string>
+    <!-- %1$d rows are on out of %2$d this widget has room for. -->
+    <string name="config_show_capped">Show &#8212; %1$d of %2$d</string>
     <string name="config_show_note">Turning a row off frees room, so the rest can be larger.</string>
+    <!-- %1$d is the widget's row limit. -->
+    <string name="config_show_cap_note">This widget has room for %1$d of these rows, so turn one off to free a slot. Showing fewer than the limit lets the rest grow larger.</string>
+    <string name="config_row_number">UV number</string>
     <string name="config_row_band">Band name (LOW, HIGH)</string>
     <string name="config_row_advice">Protection advice</string>
     <string name="config_row_window">Danger window times</string>
@@ -95,6 +119,8 @@
 
     <string name="config_text_size">Text size</string>
     <string name="config_text_size_value">%1$s%% of normal</string>
+    <!-- %1$s is the scale the widget will really draw at, below the one asked for. -->
+    <string name="config_text_size_limited">Drawn at %1$s%%, which is all this widget has room for. Turn off a row to allow more.</string>
 
     <string name="config_save">Save</string>
     <string name="config_save_blocked">Choose a place, or follow your location, to save</string>

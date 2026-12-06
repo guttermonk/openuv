@@ -73,9 +73,26 @@ class WidgetAppearanceTest {
     fun `text scale is clamped to a legible range`() {
         // Below the floor the 1x1's smallest line stops being readable; above the ceiling
         // the large face's longest line wraps.
-        assertEquals(WidgetAppearance.MIN_TEXT_SCALE, WidgetAppearance(textScale = 0.1f).effectiveTextScale)
-        assertEquals(WidgetAppearance.MAX_TEXT_SCALE, WidgetAppearance(textScale = 9f).effectiveTextScale)
-        assertEquals(1.15f, WidgetAppearance(textScale = 1.15f).effectiveTextScale)
+        assertEquals(
+            WidgetAppearance.MIN_TEXT_SCALE,
+            scaled(WidgetFace.MINI, 0.1f).textScaleFor(WidgetFace.MINI),
+        )
+        assertEquals(
+            WidgetAppearance.MAX_TEXT_SCALE,
+            scaled(WidgetFace.MINI, 9f).textScaleFor(WidgetFace.MINI),
+        )
+        assertEquals(1.15f, scaled(WidgetFace.MINI, 1.15f).textScaleFor(WidgetFace.MINI))
+    }
+
+    @Test
+    fun `text scale is per face`() {
+        // The three have different room, so one slider for all of them meant setting 140%
+        // for the 4x2 and watching the 1x1 ignore it.
+        val appearance = scaled(WidgetFace.LARGE, 1.4f)
+
+        assertEquals(1.4f, appearance.textScaleFor(WidgetFace.LARGE))
+        assertEquals(1f, appearance.textScaleFor(WidgetFace.COMPACT))
+        assertEquals(1f, appearance.textScaleFor(WidgetFace.MINI))
     }
 
     @Test
@@ -85,8 +102,134 @@ class WidgetAppearanceTest {
         assertEquals(WidgetBackground.FOLLOW_APP, defaults.background)
         assertEquals(WidgetTextTone.AUTOMATIC, defaults.textTone)
         assertEquals(1f, defaults.effectiveOpacity)
-        assertEquals(1f, defaults.effectiveTextScale)
         assertEquals(ResolvedTone.FOLLOW_SYSTEM, defaults.resolvedTextTone)
+
+        WidgetFace.entries.forEach { face ->
+            assertEquals(1f, defaults.textScaleFor(face), "scale for $face")
+            assertEquals(face.defaults, defaults.rowsFor(face), "rows for $face")
+        }
+    }
+
+    @Test
+    fun `every face's defaults are inside its own cap`() {
+        // Otherwise a fresh install starts over the limit and has rows shed from under it
+        // before the user has touched anything.
+        WidgetFace.entries.forEach { face ->
+            val cap = face.cap ?: return@forEach
+            assertTrue(
+                face.defaults.shown <= cap,
+                "$face defaults show ${face.defaults.shown} of $cap",
+            )
+            assertEquals(face.defaults, face.normalize(face.defaults), "$face defaults")
+        }
+    }
+
+    @Test
+    fun `a face never offers a row it cannot draw`() {
+        // One cell is about eleven characters wide, so the advice line could only ever be
+        // shown there as "Sha…". Absent beats present-and-useless.
+        assertTrue(WidgetRows.Row.ADVICE !in WidgetFace.MINI.optional)
+        assertTrue(WidgetRows.Row.TOMORROW !in WidgetFace.MINI.optional)
+        assertTrue(WidgetRows.Row.FOOTER !in WidgetFace.MINI.optional)
+
+        assertTrue(!WidgetFace.MINI.canEnable(WidgetRows.NONE, WidgetRows.Row.ADVICE))
+    }
+
+    @Test
+    fun `a row outside the face is cleared however it got stored`() {
+        val normalised = WidgetFace.MINI.normalize(WidgetRows())
+
+        assertTrue(!normalised.advice)
+        assertTrue(!normalised.tomorrow)
+        assertTrue(!normalised.footer)
+    }
+
+    @Test
+    fun `the cap stops a further row rather than silently dropping one`() {
+        // The screen disables the remaining switches off the back of this. Letting the tap
+        // through and shedding something else would mean the user's last choice removed a
+        // row they had already chosen.
+        val full = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
+            .with(WidgetRows.Row.PEAK_AVERAGE, true)
+
+        assertEquals(2, WidgetFace.MINI.cap)
+        assertEquals(2, full.shown)
+        assertTrue(!WidgetFace.MINI.canEnable(full, WidgetRows.Row.BAND))
+        // Still switchable off, which is how a user makes room for the band.
+        assertTrue(WidgetFace.MINI.canEnable(full, WidgetRows.Row.WINDOW))
+    }
+
+    @Test
+    fun `an over-cap set is shed from the least missed end`() {
+        // Only reachable from stored settings written under different caps, but it has to
+        // land somewhere defensible rather than on whichever row happens to be first.
+        val everything = WidgetFace.COMPACT.normalize(WidgetRows())
+
+        assertEquals(4, everything.shown)
+        assertTrue(everything.window, "the window is what the widget is for")
+        assertTrue(everything.peakAverage)
+        // The footer and tomorrow are the first two to go.
+        assertTrue(!everything.footer)
+        assertTrue(!everything.tomorrow)
+    }
+
+    @Test
+    fun `rows read back are legal for every face, whatever was stored`() {
+        // Exhaustive over all 64 row sets: a face must be able to draw whatever it is
+        // handed, because preferences outlive the code that wrote them.
+        allRowSets().forEach { stored ->
+            WidgetFace.entries.forEach { face ->
+                val rows = WidgetAppearance(
+                    large = FaceSettings(stored),
+                    compact = FaceSettings(stored),
+                    mini = FaceSettings(stored),
+                ).rowsFor(face)
+
+                face.cap?.let { cap ->
+                    assertTrue(rows.shown <= cap, "$face got ${rows.shown} of $cap from $stored")
+                }
+                WidgetRows.Row.OPTIONAL.filterNot { it in face.optional }.forEach { row ->
+                    assertTrue(!rows.shows(row), "$face drew $row, which it cannot")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `changing one face leaves the others alone`() {
+        val changed = WidgetAppearance()
+            .mapFace(WidgetFace.COMPACT) { it.copy(rows = WidgetRows.NONE) }
+
+        assertEquals(WidgetRows.NONE, changed.rowsFor(WidgetFace.COMPACT))
+        assertEquals(WidgetFace.LARGE.defaults, changed.rowsFor(WidgetFace.LARGE))
+        assertEquals(WidgetFace.MINI.defaults, changed.rowsFor(WidgetFace.MINI))
+    }
+
+    @Test
+    fun `an illegal set cannot be stored even by going round the screen`() {
+        val forced = WidgetAppearance().mapFace(WidgetFace.MINI) { it.copy(rows = WidgetRows()) }
+
+        assertTrue(forced.mini.rows.shown <= 2, "stored ${forced.mini.rows}")
+    }
+
+    @Test
+    fun `upgrading keeps a row the user had hidden hidden`() {
+        // The 0.3.x settings were one global list. A user who turned the footer off meant
+        // it, and that survives even though the list it was stored in does not.
+        val legacy = WidgetRows(footer = false)
+
+        WidgetFace.entries.forEach { face ->
+            assertTrue(!face.adopt(legacy).footer, "$face resurrected the footer")
+        }
+    }
+
+    @Test
+    fun `upgrading from the old all-on default lands on each face's defaults`() {
+        // 0.3.x defaulted every row on, which no small face could honour. Taking that set
+        // wholesale would have put almost every install over its cap on first read.
+        WidgetFace.entries.forEach { face ->
+            assertEquals(face.defaults, face.adopt(WidgetRows()), "$face")
+        }
     }
 
     @Test
@@ -101,7 +244,28 @@ class WidgetAppearanceTest {
         )
 
         assertTrue(fitted < 1.4f, "should have been limited, was $fitted")
-        assertTrue(WidgetAppearance.showsMiniPeak(fitted), "and so keeps its third line")
+    }
+
+    @Test
+    fun `showing fewer rows buys larger text`() {
+        // The whole point of pairing a cap with fitting: the budget is fixed, so a shorter
+        // row set divides into it further. Without this, turning a row off just left a gap
+        // and the slider still appeared to do nothing on a small widget.
+        val lines = mapOf(
+            WidgetRows.Row.NUMBER to 36f,
+            WidgetRows.Row.WINDOW to 18f,
+            WidgetRows.Row.PEAK_AVERAGE to 15f,
+        )
+        val budget = 90f
+
+        val both = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
+            .with(WidgetRows.Row.PEAK_AVERAGE, true)
+        val justWindow = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
+
+        val withBoth = WidgetAppearance.fitScale(1.4f, budget, both.contentDp(lines))
+        val withOne = WidgetAppearance.fitScale(1.4f, budget, justWindow.contentDp(lines))
+
+        assertTrue(withOne > withBoth, "one row $withOne should beat two rows $withBoth")
     }
 
     @Test
@@ -134,42 +298,6 @@ class WidgetAppearanceTest {
         assertEquals(
             1.4f,
             WidgetAppearance.fitScale(requested = 1.4f, available = 0f, neededAtUnitScale = 71f),
-        )
-    }
-
-    @Test
-    fun `small faces shed lines rather than truncate at larger type`() {
-        // The bug this exists for: at 140% the 2x1 rendered "Safe today" as "Sa…" and
-        // every other line likewise, because a face with four fixed lines cannot absorb
-        // bigger type. Shedding the least important line keeps the rest readable.
-        val normal = WidgetAppearance(textScale = 1f)
-        assertTrue(normal.showsBandLabel)
-        assertTrue(normal.showsFooter)
-        assertTrue(normal.showsMiniPeak)
-
-        val large = WidgetAppearance(textScale = WidgetAppearance.MAX_TEXT_SCALE)
-        assertTrue(!large.showsBandLabel)
-        assertTrue(!large.showsFooter)
-        assertTrue(!large.showsMiniPeak)
-    }
-
-    @Test
-    fun `lines are shed in order of how little they are missed`() {
-        // The band is first to go: the number is already coloured by it. The footer and
-        // the 1x1's peak line follow. The status line and the number itself never go.
-        val scales = listOf(1.0f, 1.1f, 1.2f, 1.25f, 1.3f, 1.4f)
-        val bandGone = scales.indexOfFirst { !WidgetAppearance(textScale = it).showsBandLabel }
-        val footerGone = scales.indexOfFirst { !WidgetAppearance(textScale = it).showsFooter }
-
-        assertTrue(bandGone in 1 until footerGone, "band should go before the footer")
-    }
-
-    @Test
-    fun `shedding is driven by the clamped scale, not the raw one`() {
-        // A stored value beyond the range must not shed lines the clamped scale can afford.
-        assertEquals(
-            WidgetAppearance(textScale = 1f).showsBandLabel,
-            WidgetAppearance(textScale = 0.2f).showsBandLabel,
         )
     }
 
@@ -224,6 +352,86 @@ class WidgetAppearanceTest {
                         .resolvedTextTone in ResolvedTone.entries,
                 )
             }
+        }
+    }
+
+    @Test
+    fun `face and row slugs are stable and distinct`() {
+        // These compose the preference keys for every per-face row, so a collision would
+        // make two faces share one setting and a change would reset everybody's layout.
+        assertEquals("large", WidgetFace.LARGE.slug)
+        assertEquals("compact", WidgetFace.COMPACT.slug)
+        assertEquals("mini", WidgetFace.MINI.slug)
+
+        assertEquals("band", WidgetRows.Row.BAND.slug)
+        assertEquals("advice", WidgetRows.Row.ADVICE.slug)
+        assertEquals("window", WidgetRows.Row.WINDOW.slug)
+        assertEquals("peak_average", WidgetRows.Row.PEAK_AVERAGE.slug)
+        assertEquals("tomorrow", WidgetRows.Row.TOMORROW.slug)
+        assertEquals("footer", WidgetRows.Row.FOOTER.slug)
+
+        WidgetFace.entries.forEach { assertEquals(it, WidgetFace.fromSlug(it.slug)) }
+        assertEquals(
+            WidgetFace.entries.size,
+            WidgetFace.entries.map { it.slug }.distinct().size,
+        )
+        assertEquals(
+            WidgetRows.Row.entries.size,
+            WidgetRows.Row.entries.map { it.slug }.distinct().size,
+        )
+    }
+
+    @Test
+    fun `the number is not something a user can turn off`() {
+        // A widget showing nothing is not a configuration anyone wants, so the number is
+        // excluded from the optional set and from the counting the caps are based on.
+        assertTrue(WidgetRows.Row.NUMBER !in WidgetRows.Row.OPTIONAL)
+        assertTrue(WidgetRows.NONE.shows(WidgetRows.Row.NUMBER))
+        assertEquals(0, WidgetRows.NONE.shown)
+        assertEquals(WidgetRows.NONE, WidgetRows.NONE.with(WidgetRows.Row.NUMBER, false))
+    }
+
+    @Test
+    fun `the background fills its cell until asked not to`() {
+        // The default has to leave every existing widget looking exactly as it did, so a
+        // zero inset and an unset radius are the only defensible starting point.
+        val defaults = WidgetAppearance()
+
+        assertEquals(0f, defaults.effectiveInsetX)
+        assertEquals(0f, defaults.effectiveInsetY)
+        assertNull(defaults.effectiveCornerRadius, "the launcher should still own the corners")
+    }
+
+    @Test
+    fun `insets and radius are clamped to what can be drawn`() {
+        val absurd = WidgetAppearance(insetX = 500f, insetY = -20f, cornerRadius = 900f)
+
+        assertEquals(WidgetAppearance.MAX_INSET, absurd.effectiveInsetX)
+        assertEquals(0f, absurd.effectiveInsetY)
+        assertEquals(WidgetAppearance.MAX_CORNER_RADIUS, absurd.effectiveCornerRadius)
+    }
+
+    @Test
+    fun `a shorter background costs the content the room it took`() {
+        // Insetting the background shrinks what the text is drawn inside, so the fitting
+        // has to see it. Otherwise the widget would promise a size its own backdrop has no
+        // room for, which is the overflow bug again by another route.
+        val face = WidgetFace.COMPACT
+        val rows = face.defaults
+
+        val flush = FaceGeometry.drawnScale(face, rows, 1.4f, verticalInsetDp = 0f)
+        val inset = FaceGeometry.drawnScale(face, rows, 1.4f, verticalInsetDp = 12f)
+
+        assertTrue(inset < flush, "inset drew $inset, no smaller than $flush")
+    }
+
+    private fun scaled(face: WidgetFace, scale: Float) = WidgetAppearance()
+        .mapFace(face) { it.copy(textScale = scale) }
+
+    /** All 64 combinations, for the checks that have to hold whatever is on disk. */
+    private fun allRowSets(): List<WidgetRows> = (0 until 64).map { bits ->
+        WidgetRows.Row.OPTIONAL.foldIndexed(WidgetRows.NONE) { index, rows, row ->
+            rows.with(row, bits shr index and 1 == 1)
         }
     }
 }

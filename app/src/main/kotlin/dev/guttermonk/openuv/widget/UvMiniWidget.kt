@@ -11,32 +11,26 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalSize
 import androidx.glance.LocalContext
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import dev.guttermonk.openuv.R
 import dev.guttermonk.openuv.UvGraph
 import dev.guttermonk.openuv.WidgetSnapshot
-import dev.guttermonk.openuv.config.ConfigActivity
 import dev.guttermonk.openuv.core.Staleness
-import dev.guttermonk.openuv.core.ui.WidgetAppearance
+import dev.guttermonk.openuv.core.ui.WidgetFace
 import dev.guttermonk.openuv.core.ui.WidgetModel
 import dev.guttermonk.openuv.work.RefreshScheduler
+import java.util.Locale
 
 /**
  * The single-cell face.
@@ -88,36 +82,15 @@ class UvMiniWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun MiniFace(snapshot: WidgetSnapshot) {
-    // Shrink to fit the cell this widget actually got, rather than dropping the peak line
-    // the moment the requested scale passes a guessed threshold.
+    // Shrink to fit the room two lines leave, rather than dropping a line the user asked
+    // for. With at most two of them on, there is usually room to grow instead.
     val style = FaceStyle.of(
         snapshot.appearance,
-        fitLimit = minOf(
-            FaceStyle.MINI_MAX_SCALE,
-            WidgetAppearance.fitScale(
-                requested = snapshot.appearance.effectiveTextScale,
-                available = LocalSize.current.height.value,
-                neededAtUnitScale = FaceStyle.miniContentDp(
-                    snapshot.appearance.rows,
-                    LocalContext.current.resources.configuration.fontScale,
-                ),
-            ),
-        ),
+        face = WidgetFace.MINI,
+        availableDp = LocalSize.current.height.value,
+        fontScale = LocalContext.current.resources.configuration.fontScale,
     )
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(style.surface)
-            .appWidgetBackground()
-            .clickable(
-                if (snapshot is WidgetSnapshot.NeedsLocation) {
-                    actionStartActivity<ConfigActivity>()
-                } else {
-                    actionRunCallback<RefreshAction>()
-                },
-            )
-            .padding(3.dp),
-    ) {
+    WidgetSurface(style, snapshot, contentPadding = 3.dp) {
         // Two stacked full-size boxes: Glance's Box aligns every child the same way, so an
         // overlay in the corner needs its own box rather than a per-child alignment.
         Box(
@@ -160,6 +133,14 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Headline(model, size = 28, style = style)
 
+        // Directly under the number, where it reads as naming the figure above it. ROOT
+        // rather than the device locale: the label is a hardcoded English string.
+        if (style.rows.band) Text(
+            text = model.band.label.uppercase(Locale.ROOT),
+            style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
+            maxLines = 1,
+        )
+
         // Hour-rounded and rounded outward: at this size there is no room for 08:34, and
         // under-reporting the window would be the one error that actually burns someone.
         if (style.rows.window) Text(
@@ -187,9 +168,7 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
             maxLines = 1,
         )
 
-        // At larger type the number and the hours take the whole cell, so the third line
-        // goes rather than all three being squeezed into something unreadable.
-        if (style.showsMiniPeak && style.rows.peakAverage) {
+        if (style.rows.peakAverage) {
             model.todayPeak?.let { peak ->
                 Text(
                     text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
