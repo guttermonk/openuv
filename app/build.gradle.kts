@@ -42,10 +42,11 @@ android {
         // Deliberately behind compileSdk: targetSdk is what opts the app into new runtime
         // behaviour, and none of that can be verified without a device to run it on.
         targetSdk = 35
-        versionCode = 1
+        // Must increase every release or Android refuses the upgrade.
+        versionCode = 2
         // Three components so release tags sort and compare predictably — Obtainium and
         // friends read the tag to decide whether an update exists.
-        versionName = "0.1.0"
+        versionName = "0.1.1"
     }
 
     signingConfigs {

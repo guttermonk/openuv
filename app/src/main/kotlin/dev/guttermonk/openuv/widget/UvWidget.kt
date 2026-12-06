@@ -77,9 +77,17 @@ class UvWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun Face(snapshot: WidgetSnapshot) {
-    val compact = LocalSize.current.height < 80.dp
+private fun Face(snapshot: WidgetSnapshot) =
+    UvFace(snapshot, compact = LocalSize.current.height < 80.dp)
 
+/**
+ * The shared chrome: background, tap target, and the choice of face.
+ *
+ * [UvCompactWidget] renders this with `compact = true` unconditionally, so the dedicated
+ * 2x1 provider and this widget resized down to 2x1 produce the same thing.
+ */
+@Composable
+internal fun UvFace(snapshot: WidgetSnapshot, compact: Boolean) {
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -112,48 +120,55 @@ private fun FullFace(model: WidgetModel.Ready) {
 
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Headline(model, size = 46)
+            Headline(model, size = 56)
             Spacer(GlanceModifier.width(10.dp))
-            Column {
-                Text(
-                    // ROOT, not the device locale: UvBand.label is a hardcoded English
-                    // string, and case-mapping one of those under e.g. Turkish rules is
-                    // simply wrong. It is also the locale read lint rightly objects to.
-                    text = model.band.label.uppercase(Locale.ROOT),
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = UvColors.secondaryText,
-                    ),
-                )
-                if (model.day == WindowDay.TOMORROW) {
-                    Text(
-                        text = LocalContext.current.getString(R.string.tomorrow),
-                        style = TextStyle(fontSize = 11.sp, color = UvColors.muted),
-                    )
-                }
-            }
+            // The band alone. The day marker used to sit under it, where it read as
+            // modifying "LOW" rather than the window — it now prefixes the times instead.
+            Text(
+                // ROOT, not the device locale: UvBand.label is a hardcoded English
+                // string, and case-mapping one of those under e.g. Turkish rules is
+                // simply wrong. It is also the locale read lint rightly objects to.
+                text = model.band.label.uppercase(Locale.ROOT),
+                style = TextStyle(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = UvColors.secondaryText,
+                ),
+            )
         }
 
-        Spacer(GlanceModifier.height(8.dp))
+        // Weighted on both sides rather than only above the footer. With a single spacer
+        // the window block stayed pinned under the headline and left a dead band across the
+        // middle of a two-cell-tall widget; splitting the slack centres it instead.
+        Spacer(GlanceModifier.defaultWeight())
 
         if (window == null) {
             Text(
                 text = LocalContext.current.getString(R.string.no_window),
-                style = TextStyle(fontSize = 14.sp, color = UvColors.secondaryText),
+                style = TextStyle(fontSize = 16.sp, color = UvColors.secondaryText),
             )
         } else {
+            if (model.day == WindowDay.TOMORROW) {
+                Text(
+                    text = LocalContext.current.getString(R.string.tomorrow),
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = UvColors.muted,
+                    ),
+                )
+            }
             Text(
                 text = "${window.start} → ${window.end}",
                 style = TextStyle(
-                    fontSize = 16.sp,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.Medium,
                     color = UvColors.primaryText,
                 ),
             )
             Text(
                 text = "peak ${window.peak} · avg ${window.average}",
-                style = TextStyle(fontSize = 12.sp, color = UvColors.secondaryText),
+                style = TextStyle(fontSize = 13.sp, color = UvColors.secondaryText),
             )
         }
 
@@ -166,30 +181,62 @@ private fun FullFace(model: WidgetModel.Ready) {
     }
 }
 
-/** 2x1: the number and the window, nothing else fits. */
+/**
+ * 2x1: everything the full face carries, in one cell of height.
+ *
+ * Shared by the resizable widget's narrow bucket and by [UvCompactWidget], so the two can
+ * never drift. Four lines in roughly 70dp means small type — the numbers that matter keep
+ * the most size, and the footer gets the least.
+ */
 @Composable
-private fun CompactFace(model: WidgetModel.Ready) {
+internal fun CompactFace(model: WidgetModel.Ready) {
+    val window = model.window
+    val context = LocalContext.current
+
     Row(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Headline(model, size = 30)
+        Headline(model, size = 34)
         Spacer(GlanceModifier.width(8.dp))
-        Column {
+
+        Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
-                text = model.window?.compact ?: "—",
-                style = TextStyle(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = UvColors.primaryText,
-                ),
+                text = model.band.label.uppercase(Locale.ROOT),
+                style = TextStyle(fontSize = 9.sp, color = UvColors.secondaryText),
             )
-            model.window?.let {
+
+            if (window == null) {
                 Text(
-                    text = "${it.peak} ⌀${it.average}",
-                    style = TextStyle(fontSize = 10.sp, color = UvColors.secondaryText),
+                    text = context.getString(R.string.no_window),
+                    style = TextStyle(fontSize = 12.sp, color = UvColors.secondaryText),
+                )
+            } else {
+                // Prefixed onto the times rather than placed near the band, where it
+                // looked like it was qualifying the severity instead of the window.
+                val prefix = if (model.day == WindowDay.TOMORROW) {
+                    context.getString(R.string.tomorrow) + " · "
+                } else {
+                    ""
+                }
+                Text(
+                    text = "$prefix${window.start} → ${window.end}",
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = UvColors.primaryText,
+                    ),
+                )
+                Text(
+                    text = "peak ${window.peak} · avg ${window.average}",
+                    style = TextStyle(fontSize = 9.sp, color = UvColors.secondaryText),
                 )
             }
+
+            Text(
+                text = model.footer,
+                style = TextStyle(fontSize = 8.sp, color = footerColor(model)),
+            )
         }
     }
 }

@@ -34,13 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.updateAll
 import androidx.compose.runtime.LaunchedEffect
 import dev.guttermonk.openuv.R
 import dev.guttermonk.openuv.core.SourceId
 import dev.guttermonk.openuv.core.source.GeoPlace
-import dev.guttermonk.openuv.widget.UvMiniWidget
-import dev.guttermonk.openuv.widget.UvWidget
+import dev.guttermonk.openuv.widget.redrawAllWidgets
 import dev.guttermonk.openuv.work.RefreshScheduler
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -63,9 +61,8 @@ fun ConfigScreen(
 
     LaunchedEffect(state.saved) {
         if (!state.saved) return@LaunchedEffect
-        // Both providers, always. The settings they read have just changed underneath them.
-        UvWidget().updateAll(context)
-        UvMiniWidget().updateAll(context)
+        // Every face, always. The settings they read have just changed underneath them.
+        redrawAllWidgets(context)
         // The existing schedule was derived from the old threshold and location, and a
         // first-time setup has no schedule at all yet.
         RefreshScheduler.onSettingsChanged(context)

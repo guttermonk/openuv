@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Two cells by one: 70 * 2 - 30 = 110dp wide, 70 * 1 - 30 = 40dp tall.
+
+  Horizontal resize only. Extra width gives the window times more room, which is the first
+  thing to run out; extra height would just leave the same gap this size exists to avoid.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_compact_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minHeight="40dp"
+    android:minResizeWidth="110dp"
+    android:minWidth="110dp"
+    android:resizeMode="horizontal"
+    android:targetCellHeight="1"
+    android:targetCellWidth="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:configure="dev.guttermonk.openuv.config.ConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

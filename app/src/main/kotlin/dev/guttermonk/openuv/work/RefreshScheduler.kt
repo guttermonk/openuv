@@ -11,6 +11,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import dev.guttermonk.openuv.widget.UvCompactWidgetReceiver
 import dev.guttermonk.openuv.widget.UvMiniWidgetReceiver
 import dev.guttermonk.openuv.widget.UvWidgetReceiver
 import java.time.Duration
@@ -36,8 +37,12 @@ object RefreshScheduler {
 
     private val BACKSTOP_INTERVAL = Duration.ofHours(6)
 
-    /** Both providers, since widget presence has to be judged across the pair. */
-    private val providers = listOf(UvWidgetReceiver::class.java, UvMiniWidgetReceiver::class.java)
+    /** Every provider: presence has to be judged across all of them, not one at a time. */
+    private val providers = listOf(
+        UvWidgetReceiver::class.java,
+        UvCompactWidgetReceiver::class.java,
+        UvMiniWidgetReceiver::class.java,
+    )
 
     private val constraints = Constraints.Builder()
         .setRequiredNetworkType(NetworkType.CONNECTED)

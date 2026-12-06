@@ -1,13 +1,11 @@
 package dev.guttermonk.openuv.work
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dev.guttermonk.openuv.UvGraph
 import dev.guttermonk.openuv.WidgetSnapshot
-import dev.guttermonk.openuv.widget.UvMiniWidget
-import dev.guttermonk.openuv.widget.UvWidget
+import dev.guttermonk.openuv.widget.redrawAllWidgets
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -55,8 +53,5 @@ class RefreshWorker(
         }
     }
 
-    private suspend fun redraw() {
-        UvWidget().updateAll(applicationContext)
-        UvMiniWidget().updateAll(applicationContext)
-    }
+    private suspend fun redraw() = redrawAllWidgets(applicationContext)
 }

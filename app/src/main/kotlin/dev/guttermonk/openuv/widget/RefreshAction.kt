@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.updateAll
 import dev.guttermonk.openuv.UvGraph
 import dev.guttermonk.openuv.WidgetSnapshot
 import dev.guttermonk.openuv.work.RefreshScheduler
@@ -20,10 +19,7 @@ class RefreshAction : ActionCallback {
         // Goes to the network and rewrites the cache; the redraws below then pick it up.
         val snapshot = UvGraph.from(context).snapshot(forceRefresh = true)
 
-        // Both providers must be told. Updating only the one that was tapped is the easy
-        // bug here — the other face keeps rendering the old cache and looks broken.
-        UvWidget().updateAll(context)
-        UvMiniWidget().updateAll(context)
+        redrawAllWidgets(context)
 
         // A manual refresh resets the rhythm: the next scheduled wake should be measured
         // from now, not from whenever the last automatic run happened.

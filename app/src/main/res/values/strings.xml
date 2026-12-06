@@ -5,6 +5,9 @@
     <string name="widget_label">UV index</string>
     <string name="widget_description">UV index with the day\'s danger window, peak and average.</string>
 
+    <string name="widget_compact_label">UV index (compact)</string>
+    <string name="widget_compact_description">Everything the large widget shows, in two cells by one.</string>
+
     <string name="widget_mini_label">UV index (minimal)</string>
     <string name="widget_mini_description">UV index, danger hours, peak and average in one cell.</string>
 
