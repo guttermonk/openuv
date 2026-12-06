@@ -44,12 +44,15 @@ class UvCompactWidget : GlanceAppWidget() {
             UvFace(
                 snapshot,
                 compact = true,
-                fitLimit = WidgetAppearance.fitScale(
-                    requested = snapshot.appearance.effectiveTextScale,
-                    available = LocalSize.current.height.value,
-                    neededAtUnitScale = FaceStyle.compactContentDp(
-                        snapshot.appearance.rows,
-                        LocalContext.current.resources.configuration.fontScale,
+                fitLimit = minOf(
+                    FaceStyle.SMALL_FACE_MAX_SCALE,
+                    WidgetAppearance.fitScale(
+                        requested = snapshot.appearance.effectiveTextScale,
+                        available = LocalSize.current.height.value,
+                        neededAtUnitScale = FaceStyle.compactContentDp(
+                            snapshot.appearance.rows,
+                            LocalContext.current.resources.configuration.fontScale,
+                        ),
                     ),
                 ),
             )

@@ -92,12 +92,15 @@ private fun MiniFace(snapshot: WidgetSnapshot) {
     // the moment the requested scale passes a guessed threshold.
     val style = FaceStyle.of(
         snapshot.appearance,
-        fitLimit = WidgetAppearance.fitScale(
-            requested = snapshot.appearance.effectiveTextScale,
-            available = LocalSize.current.height.value,
-            neededAtUnitScale = FaceStyle.miniContentDp(
-                snapshot.appearance.rows,
-                LocalContext.current.resources.configuration.fontScale,
+        fitLimit = minOf(
+            FaceStyle.SMALL_FACE_MAX_SCALE,
+            WidgetAppearance.fitScale(
+                requested = snapshot.appearance.effectiveTextScale,
+                available = LocalSize.current.height.value,
+                neededAtUnitScale = FaceStyle.miniContentDp(
+                    snapshot.appearance.rows,
+                    LocalContext.current.resources.configuration.fontScale,
+                ),
             ),
         ),
     )

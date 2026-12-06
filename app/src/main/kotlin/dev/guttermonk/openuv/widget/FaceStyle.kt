@@ -102,6 +102,19 @@ internal data class FaceStyle(
         private const val FULL_PADDING: Float = 36f
 
         /**
+         * Hard ceiling on the small faces, independent of what fits.
+         *
+         * Three lines need about 79dp in a cell of roughly 70, and four lines are tighter
+         * still, so neither has headroom above 100% — the text-size setting can shrink
+         * them but not grow them. Enforced separately from the fitting because the fitting
+         * depends on estimates of line height and on a size the launcher reports, and both
+         * have proved optimistic; this holds even when they are wrong.
+         *
+         * The large face has real room and keeps the full range.
+         */
+        const val SMALL_FACE_MAX_SCALE: Float = 1f
+
+        /**
          * @param fitLimit the largest scale this face has room for, from
          *   [WidgetAppearance.fitScale]. Omitted by faces that cannot measure themselves,
          *   which then keep the requested scale and fall back on shedding lines.
