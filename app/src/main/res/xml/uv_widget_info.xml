@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cell sizing follows Android's formula, minWidth = 70 * cells - 30:
+  4 cells wide is 250dp, 2 cells tall is 110dp, and the 2x1 floor is 110dp x 40dp.
+
+  updatePeriodMillis is 0 on purpose. Its floor is 30 minutes, it fires unreliably, and it
+  carries no network guarantee — refreshing is WorkManager's job (step 6), plus tap.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minHeight="110dp"
+    android:minResizeHeight="40dp"
+    android:minResizeWidth="110dp"
+    android:minWidth="250dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="2"
+    android:targetCellWidth="4"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

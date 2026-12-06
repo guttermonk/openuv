@@ -14,9 +14,12 @@ of your choosing. No API keys, no accounts, no secrets in the repo.
 | 1. Domain models + danger-window math | done |
 | 2. Three source adapters + fixture tests | done |
 | 3. Fallback chain + cache | done |
-| 4. Glance widget (4×2 → 2×1) and 1×1 minimal | next |
-| 5. Config activity | |
+| 4. Glance widget (4×2 → 2×1) and 1×1 minimal | done — builds, not yet run on a device |
+| 5. Config activity | next |
 | 6. Adaptive refresh scheduling | |
+
+Until step 5 lands there is no way to choose a location, so both widgets show **Set up**
+unless "follow my location" is enabled and a coarse fix is already cached.
 
 ## Building
 
@@ -107,6 +110,28 @@ Denver to Sydney would render Denver's numbers under Sydney's name — plausible
 completely wrong. A cached forecast whose series no longer reaches the present is treated as
 expired rather than merely old, since it cannot report a current reading however recently it
 was written.
+
+## The two widgets
+
+| | Cells | Shows |
+| --- | --- | --- |
+| **UV index** | 4×2, resizable to 2×1 | Number, band, `8:34 → 17:58`, peak and average, and a footer naming the source and its age |
+| **UV index (minimal)** | 1×1, fixed | Number, `8–18`, `9.4 ⌀6.9` |
+
+Two providers rather than two size buckets of one, because `minWidth`/`minHeight` are
+declared per provider: a widget whose minimum is 4×2 can never be resized down to one cell.
+Both read the same cache through the same presenter, so they cannot disagree, and
+`RefreshAction` updates **both** — refreshing only the face that was tapped is the easy bug,
+and it leaves the other one looking broken.
+
+The 1×1 has no room for the footer, so staleness shows as a desaturated number plus a corner
+dot — severity reads from hue, age from saturation. A one-character source initial appears
+there **only when a non-primary source served**. Normally it is absent, because normally the
+reading came from your first choice; it turns up exactly when the number came from somewhere
+that might read two UV points differently.
+
+`updatePeriodMillis` is `0` in both providers. Its floor is 30 minutes, it fires unreliably
+and carries no network guarantee — refreshing is step 6's job, plus tap.
 
 ## Danger window
 

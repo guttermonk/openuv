@@ -8,10 +8,11 @@
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f system);
 
-      # Pinned deliberately: AGP checks the build-tools version it was compiled against,
-      # so bumping platformVersions without bumping compileSdk in :app will break the build.
-      buildToolsVersion = "35.0.0";
-      platformVersion = "35";
+      # Must stay in step with :app's compileSdk. androidx.core 1.17 refuses to be compiled
+      # against anything below 36, and AGP checks the build-tools version it was built for,
+      # so these two and compileSdk move together or not at all.
+      buildToolsVersion = "36.0.0";
+      platformVersion = "36";
 
       pkgsFor = system: import nixpkgs {
         inherit system;

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+      Coarse only, and read as last-known location rather than requested. There is
+      deliberately no ACCESS_BACKGROUND_LOCATION: a widget that asks for background
+      location invites a Play Store review it does not need, and last-known is accurate
+      enough for a forecast whose grid cells are kilometres wide.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/ic_uv"
+        android:label="@string/app_name"
+        android:supportsRtl="true">
+
+        <!--
+          Two providers, not two size buckets of one. minWidth/minHeight live in the
+          provider's appwidget-info, so a widget declaring a 4x2 minimum can never be
+          resized down to a single cell. This also puts both faces in the launcher picker.
+        -->
+        <receiver
+            android:name=".widget.UvWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/uv_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.UvMiniWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_mini_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/uv_mini_widget_info" />
+        </receiver>
+
+    </application>
+
+</manifest>

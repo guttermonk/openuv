@@ -1,0 +1,119 @@
+package dev.guttermonk.uvwidget
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.text.format.DateFormat
+import dev.guttermonk.uvwidget.core.SourceId
+import dev.guttermonk.uvwidget.core.UvRepository
+import dev.guttermonk.uvwidget.core.source.CurrentUvIndexSource
+import dev.guttermonk.uvwidget.core.source.InMemoryFailureMemo
+import dev.guttermonk.uvwidget.core.source.MetNoSource
+import dev.guttermonk.uvwidget.core.source.OpenMeteoSource
+import dev.guttermonk.uvwidget.core.source.SourceChain
+import dev.guttermonk.uvwidget.core.source.UvRequest
+import dev.guttermonk.uvwidget.core.source.UvSource
+import dev.guttermonk.uvwidget.core.ui.TimeFormat
+import dev.guttermonk.uvwidget.core.ui.WidgetModel
+import dev.guttermonk.uvwidget.core.ui.WidgetPresenter
+import dev.guttermonk.uvwidget.data.CoarseLocationProvider
+import dev.guttermonk.uvwidget.data.DataStoreForecastStore
+import dev.guttermonk.uvwidget.data.SettingsStore
+import dev.guttermonk.uvwidget.data.UvSettings
+import dev.guttermonk.uvwidget.net.OkHttpTransport
+import java.time.Clock
+import java.time.ZoneId
+
+sealed interface WidgetSnapshot {
+    /** No location configured and none readable — prompt rather than invent one. */
+    data object NeedsLocation : WidgetSnapshot
+
+    data class Ready(val model: WidgetModel) : WidgetSnapshot
+}
+
+/**
+ * Hand-rolled dependency graph, held as a process singleton.
+ *
+ * Singleton specifically so the [InMemoryFailureMemo] outlives one widget draw. Building a
+ * fresh chain per refresh with a fresh memo would make the memo pure overhead — it would
+ * never have anything recorded in it when consulted.
+ */
+// StaticFieldLeak fires on any static Context field and cannot see that this one is always
+// the application context (see from()), which lives for the process anyway. Suppressed with
+// that reasoning rather than left as noise, since a standing false positive is how a lint
+// report stops being read at all.
+@SuppressLint("StaticFieldLeak")
+class UvGraph private constructor(private val app: Context) {
+
+    private val clock: Clock = Clock.systemDefaultZone()
+    private val memo = InMemoryFailureMemo()
+
+    private val http by lazy { OkHttpTransport(OkHttpTransport.client(app.cacheDir)) }
+    private val forecastStore by lazy { DataStoreForecastStore(app) }
+    private val coarseLocation by lazy { CoarseLocationProvider(app) }
+
+    val settings: SettingsStore by lazy { SettingsStore(app) }
+
+    suspend fun snapshot(forceRefresh: Boolean = false): WidgetSnapshot {
+        val config = settings.read()
+        val request = resolveRequest(config) ?: return WidgetSnapshot.NeedsLocation
+
+        val repository = UvRepository(
+            chain = SourceChain(
+                sources = config.sourceOrder.map(::sourceFor),
+                clock = clock,
+                memo = memo,
+            ),
+            store = forecastStore,
+            clock = clock,
+        )
+
+        val state = if (forceRefresh) repository.refresh(request) else repository.load(request)
+
+        val presenter = WidgetPresenter(
+            clock = clock,
+            threshold = config.threshold,
+            primarySource = config.primarySource,
+            timeFormat = if (DateFormat.is24HourFormat(app)) TimeFormat.H24 else TimeFormat.H12,
+        )
+        return WidgetSnapshot.Ready(presenter.present(state))
+    }
+
+    private fun sourceFor(id: SourceId): UvSource = when (id) {
+        SourceId.OPEN_METEO -> OpenMeteoSource(http, clock)
+        SourceId.CURRENT_UV_INDEX -> CurrentUvIndexSource(http, clock)
+        SourceId.MET_NO -> MetNoSource(http, USER_AGENT, clock)
+    }
+
+    /**
+     * A device fix wins when the user asked to follow their location, but a stale or
+     * unavailable one falls through to the fixed location rather than failing — being told
+     * yesterday's city is better than being told nothing.
+     */
+    private fun resolveRequest(config: UvSettings): UvRequest? {
+        if (config.followDeviceLocation) {
+            coarseLocation.lastKnown()?.let { fix ->
+                // The device zone is the right read for somewhere the user physically is.
+                // A geocoded distant location carries its own zone instead.
+                return UvRequest(fix.latitude, fix.longitude, ZoneId.systemDefault())
+            }
+        }
+        return config.fixedLocation?.let { UvRequest(it.latitude, it.longitude, it.zone) }
+    }
+
+    companion object {
+        @Volatile
+        private var instance: UvGraph? = null
+
+        fun from(context: Context): UvGraph =
+            instance ?: synchronized(this) {
+                instance ?: UvGraph(context.applicationContext).also { instance = it }
+            }
+
+        /**
+         * MET Norway's terms of service require a User-Agent identifying the application
+         * with working contact details. Anyone forking this must put their own address
+         * here — leaving a stranger's contact on your traffic is not a courtesy.
+         */
+        private const val USER_AGENT = "uvwidget/0.1 guttermonk@protonmail.com"
+    }
+}
