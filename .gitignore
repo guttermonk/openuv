@@ -12,5 +12,8 @@ captures/
 *.keystore
 *.jks
 keystore.properties
+*.key
+*.crt
+*.pem
 result
 result-*

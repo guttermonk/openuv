@@ -42,11 +42,27 @@
         {
           # Full shell: builds and installs the Android app.
           default = pkgs.mkShell {
-            packages = [ pkgs.jdk17 pkgs.gradle pkgs.android-tools androidSdk ];
+            packages = [
+              pkgs.jdk17
+              pkgs.gradle
+              pkgs.android-tools
+              androidSdk
+
+              # Release signing goes through a PKCS#11 token rather than a keystore file.
+              # Needs services.pcscd.enable = true at the system level; these packages
+              # cannot provide the daemon themselves.
+              pkgs.opensc
+              pkgs.yubico-piv-tool
+              pkgs.yubikey-manager
+            ];
 
             JAVA_HOME = pkgs.jdk17.home;
             ANDROID_HOME = sdkRoot;
             ANDROID_SDK_ROOT = sdkRoot;
+
+            # Exported so the signing script can write its PKCS#11 config at run time.
+            # Committing a /nix/store path would break on the next opensc update.
+            PKCS11_MODULE = "${pkgs.opensc}/lib/opensc-pkcs11.so";
 
             # The aapt2 binary shipped inside AGP's Maven artifact is dynamically linked
             # against glibc paths that do not exist on NixOS. Point AGP at the SDK's

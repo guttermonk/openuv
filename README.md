@@ -64,23 +64,62 @@ first. If you intend to track releases, start with a release build.
 
 ## Cutting a release
 
-Release signing is optional in the build. A clone without a keystore still runs
-`assembleRelease`, it just produces `app-release-unsigned.apk`, which will not install —
-making the keystore mandatory would break the build for everyone who is not the maintainer.
+Signing goes through a **PKCS#11 token** (YubiKey PIV slot 9c). The Android Gradle Plugin
+cannot drive a PKCS#11 keystore — its `signingConfig` wants a `storeFile` on disk — so
+`assembleRelease` deliberately produces `app-release-unsigned.apk` and
+[`tools/sign-release.sh`](tools/sign-release.sh) signs it afterwards. An unsigned release
+output is the expected state here, not a misconfiguration.
 
-**One-time:** generate an upload key. Keep it *outside* the repository — gitignored is one
-`git add -f` away from published, and a leaked key lets anyone ship an "update" your phone
-accepts as genuine. Guard the file and its password; losing them means every future release
-needs an uninstall.
+Note this is a *different* key from the one signing the git commits: those are `ed25519-sk`
+(FIDO2 over SSH), and the APK signature schemes support only RSA and ECDSA. Same YubiKey,
+different applet.
 
-```sh
-nix develop --command keytool -genkeypair -v \
-  -keystore ~/.android/openuv-release.jks -alias openuv \
-  -keyalg RSA -keysize 4096 -validity 10000 \
-  -dname "CN=guttermonk, O=openuv"
+### One-time setup
+
+PIV rides on CCID, so the system needs a PC/SC daemon — nothing in this repo can start it:
+
+```nix
+services.pcscd.enable = true;
 ```
 
-Then write `keystore.properties` at the repo root (gitignored):
+Then generate the key, import it, and **back it up before deleting the plaintext**:
+
+```sh
+openssl genrsa -out openuv-signing.key 4096
+openssl req -new -x509 -key openuv-signing.key -out openuv-signing.crt \
+  -days 10000 -subj "/CN=openuv/O=guttermonk"
+
+yubico-piv-tool -s 9c -a import-key -i openuv-signing.key
+yubico-piv-tool -s 9c -a import-certificate -i openuv-signing.crt
+```
+
+The token is a convenience, not the only copy, and that is deliberate. An APK signing key
+has no recovery path: lose it and every user must uninstall before they can take another
+update, because Android refuses an upgrade signed by a different key. Slot 9c prompts for a
+PIN on every signature, so day-to-day use still requires the hardware.
+
+### Per release
+
+```sh
+# bump versionCode and versionName in app/build.gradle.kts, then commit
+nix develop --command gradle :app:assembleRelease
+SIGNING_ALIAS='…' nix develop --command tools/sign-release.sh
+git tag -s v0.1.0 -m "openuv 0.1.0" && git push origin v0.1.0
+gh release create v0.1.0 openuv-0.1.0.apk --title "openuv 0.1.0" --notes "…"
+```
+
+Run the script once without `SIGNING_ALIAS` and it lists the aliases the token reports. It
+zipaligns before signing (aligning afterwards would invalidate the signature) and prints the
+certificate digests at the end — check those match your previous releases.
+
+`versionCode` must increase every release or Android refuses the upgrade. Attach one APK per
+release and name it meaningfully: installers pick assets by name, and two APKs on one
+release is ambiguous.
+
+### Without a token
+
+A `keystore.properties` at the repo root (gitignored) makes Gradle sign the release itself,
+for CI or if PC/SC is unavailable:
 
 ```properties
 storeFile=/home/you/.android/openuv-release.jks
@@ -89,18 +128,8 @@ keyAlias=openuv
 keyPassword=…
 ```
 
-**Per release:** bump `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then
-
-```sh
-nix develop --command gradle :app:assembleRelease
-cp app/build/outputs/apk/release/app-release.apk openuv-0.1.0.apk
-git tag -s v0.1.0 -m "openuv 0.1.0" && git push origin v0.1.0
-gh release create v0.1.0 openuv-0.1.0.apk --title "openuv 0.1.0" --notes "…"
-```
-
-`versionCode` must increase every release or Android will refuse the upgrade. Attach one
-APK per release and name it meaningfully — installers pick assets by name, and two APKs on
-one release is ambiguous.
+Use one path or the other. Both must hold the *same* key, or the resulting APKs cannot
+upgrade each other.
 
 ## Sources
 
