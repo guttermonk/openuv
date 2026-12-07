@@ -153,11 +153,15 @@
     <!-- %1$s is a row's name, e.g. "Protection advice". -->
     <string name="config_row_move_up">Move %1$s up</string>
     <string name="config_row_move_down">Move %1$s down</string>
+    <string name="config_headline_peak">Peak beside the reading</string>
+    <string name="config_headline_peak_label">Show as 2/7.4</string>
+    <string name="config_headline_peak_note">Puts today\'s peak next to the current reading, which is what decides whether sunscreen goes in the bag &#8212; at 8am the reading alone says nothing. It costs no line, so it does not count against the limit above. The compact widget stacks the pair as a fraction, having no room beside its text.</string>
     <string name="config_row_number">UV number</string>
     <string name="config_row_band">Band name (LOW, HIGH)</string>
     <string name="config_row_advice">Protection advice</string>
     <string name="config_row_window">Danger window times</string>
-    <string name="config_row_peak">Peak and average</string>
+    <string name="config_row_peak">Peak</string>
+    <string name="config_row_average">Average</string>
     <string name="config_row_tomorrow">Tomorrow</string>
     <string name="config_row_footer">Source and age</string>
 

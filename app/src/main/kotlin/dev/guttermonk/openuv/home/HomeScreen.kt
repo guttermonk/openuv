@@ -19,7 +19,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -57,14 +62,22 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    TextButton(
+                    IconButton(
                         onClick = { viewModel.refresh(context) },
                         enabled = !state.refreshing,
                     ) {
-                        Text(stringResource(R.string.home_refresh))
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            // Not decorative: with no label beside it, this is the only
+                            // thing a screen reader has to go on.
+                            contentDescription = stringResource(R.string.home_refresh),
+                        )
                     }
-                    TextButton(onClick = onOpenSettings) {
-                        Text(stringResource(R.string.home_settings))
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.home_settings),
+                        )
                     }
                 },
             )
@@ -200,7 +213,7 @@ private fun ChartCard(
     threshold: Double,
 ) {
     SectionCard(stringResource(R.string.home_today_curve)) {
-        UvChart(chart = chart, hourLabel = hourLabel)
+        UvChart(chart = chart, hourLabel = hourLabel, valueLabel = ::formatUv)
 
         Spacer(Modifier.height(12.dp))
 
@@ -287,7 +300,14 @@ private fun TomorrowCard(model: WidgetModel.Ready) {
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(12.dp))
-                Figure(stringResource(R.string.home_peak), tomorrow.peak)
+                // Both figures, laid out as today's are. Each is the average across the
+                // danger window rather than across the whole day, which is the same thing
+                // today reports whenever today has a window — so the two cards can be read
+                // against each other without a footnote.
+                Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                    Figure(stringResource(R.string.home_peak), tomorrow.peak)
+                    Figure(stringResource(R.string.home_average), tomorrow.average)
+                }
             }
         }
     }

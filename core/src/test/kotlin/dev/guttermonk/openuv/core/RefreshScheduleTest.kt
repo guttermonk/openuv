@@ -11,6 +11,62 @@ import kotlin.test.assertTrue
 
 class RefreshScheduleTest {
 
+    @Test
+    fun `no wake is ever scheduled past the next local midnight`() {
+        // Everything on the face is labelled "today". A widget that last drew in the
+        // evening would otherwise go on calling yesterday's window today until something
+        // happened to wake it — staleness the face cannot mark, because the reading really
+        // is recent. It is the date that moved.
+        //
+        // Swept across the day rather than probed at one hour: the cap has to hold for
+        // every shape the schedule can arrive at, not just the one it takes at 9pm.
+        val midnight = dayStart.plus(Duration.ofDays(1))
+
+        (0..23).forEach { hour ->
+            val at = dayStart.plus(Duration.ofHours(hour.toLong()))
+            val wake = at.plus(RefreshSchedule.next(forecast(), at))
+
+            // The floor still applies: close enough to midnight, the day rolls over a
+            // quarter of an hour late rather than the widget waking twice in a minute.
+            val latest = maxOf(
+                midnight.plus(RefreshSchedule.MIDNIGHT_MARGIN),
+                at.plus(RefreshSchedule.MIN),
+            )
+
+            assertTrue(!wake.isAfter(latest), "at $hour:00 it woke at ${wake.atZone(sydney)}")
+        }
+    }
+
+    @Test
+    fun `the wake lands after midnight rather than on it`() {
+        // A wake aimed at midnight exactly can land a moment before it on a drifting
+        // clock, and would then recompute the day it was meant to leave behind.
+        val evening = dayStart.plus(Duration.ofHours(23))
+
+        val wake = evening.plus(RefreshSchedule.next(forecast(), evening))
+        val midnight = dayStart.plus(Duration.ofDays(1))
+
+        assertTrue(wake.isAfter(midnight), "woke at ${wake.atZone(sydney)}")
+    }
+
+    @Test
+    fun `the midnight cap never shortens a wake already due sooner`() {
+        // Inside the window the cadence is what matters, and midnight is hours away.
+        val midday = dayStart.plus(Duration.ofHours(12))
+
+        assertEquals(RefreshSchedule.IN_WINDOW, RefreshSchedule.next(forecast(), midday))
+    }
+
+    @Test
+    fun `a wake just before midnight still respects the floor`() {
+        // Two minutes to midnight is less than the minimum delay, and refreshing that
+        // often spends battery redrawing the same number. The floor wins; the day rolls
+        // over a quarter of an hour late, which nothing on the face can tell.
+        val nearly = dayStart.plus(Duration.ofHours(23)).plus(Duration.ofMinutes(58))
+
+        assertEquals(RefreshSchedule.MIN, RefreshSchedule.next(forecast(), nearly))
+    }
+
     private val sydney = ZoneId.of("Australia/Sydney")
     private val dayStart: Instant = LocalDate.of(2026, 12, 6).atStartOfDay(sydney).toInstant()
 

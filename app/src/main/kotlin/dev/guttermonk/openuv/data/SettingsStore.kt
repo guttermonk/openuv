@@ -121,9 +121,19 @@ class SettingsStore(private val context: Context) {
     private fun decodeFace(prefs: Preferences, face: WidgetFace): FaceSettings {
         val own = WidgetRows.Row.OPTIONAL.associateWith { prefs[rowKey(face, it)] }
 
-        val rows = if (own.values.any { it != null }) {
+        // 0.8.x stored one row for both figures, per face. It carries into the average
+        // alone: the peak now sits beside the reading, and bringing it into the row as
+        // well would spend a line of a capped face saying the same thing twice.
+        val wasBoth = prefs[legacyPeakAverageKey(face)]
+
+        val rows = if (own.values.any { it != null } || wasBoth != null) {
             own.entries.fold(face.defaults) { rows, (row, stored) ->
-                rows.with(row, stored ?: face.defaults.shows(row))
+                val fallback = when (row) {
+                    WidgetRows.Row.AVERAGE -> wasBoth ?: face.defaults.shows(row)
+                    WidgetRows.Row.PEAK -> false
+                    else -> face.defaults.shows(row)
+                }
+                rows.with(row, stored ?: fallback)
             }
         } else {
             face.adopt(legacyRows(prefs))
@@ -142,6 +152,7 @@ class SettingsStore(private val context: Context) {
             padding = WidgetPadding.fromSlug(prefs[paddingKey(face)])
                 ?: WidgetPadding.fromSlug(prefs[LEGACY_PADDING])
                 ?: WidgetPadding.NORMAL,
+            headlinePeak = prefs[headlinePeakKey(face)] ?: true,
         )
     }
 
@@ -169,7 +180,12 @@ class SettingsStore(private val context: Context) {
         band = prefs[LEGACY_ROW_BAND] ?: true,
         advice = prefs[LEGACY_ROW_ADVICE] ?: true,
         window = prefs[LEGACY_ROW_WINDOW] ?: true,
-        peakAverage = prefs[LEGACY_ROW_PEAK_AVERAGE] ?: true,
+        // 0.8.x had one row for both figures. It maps to the average alone, because the
+        // peak now sits beside the reading: carrying it into the row as well would spend
+        // a line of a 2x1 saying the same thing twice, and on the capped faces that line
+        // would have pushed something else off.
+        peak = false,
+        average = prefs[LEGACY_ROW_PEAK_AVERAGE] ?: true,
         tomorrow = prefs[LEGACY_ROW_TOMORROW] ?: true,
         footer = prefs[LEGACY_ROW_FOOTER] ?: true,
     )
@@ -217,6 +233,7 @@ class SettingsStore(private val context: Context) {
                 val rows = appearance.rowsFor(face)
                 prefs[scaleKey(face)] = appearance.settings(face).textScale
                 prefs[paddingKey(face)] = appearance.settings(face).padding.slug
+                prefs[headlinePeakKey(face)] = appearance.settings(face).headlinePeak
                 prefs[orderKey(face)] = rows.ordered().joinToString(",") { it.slug }
                 WidgetRows.Row.OPTIONAL.forEach { row ->
                     prefs[rowKey(face, row)] = rows.shows(row)
@@ -251,6 +268,13 @@ class SettingsStore(private val context: Context) {
         fun orderKey(face: WidgetFace) = stringPreferencesKey("row_order_${face.slug}")
 
         fun paddingKey(face: WidgetFace) = stringPreferencesKey("content_padding_${face.slug}")
+
+        fun headlinePeakKey(face: WidgetFace) =
+            booleanPreferencesKey("headline_peak_${face.slug}")
+
+        /** The combined peak-and-average row, as 0.8.x wrote it per face. */
+        fun legacyPeakAverageKey(face: WidgetFace) =
+            booleanPreferencesKey("row_${face.slug}_peak_average")
 
         /**
          * Appearance settings written by 0.2.0 through 0.2.3, which stored the enum

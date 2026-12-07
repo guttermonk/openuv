@@ -43,10 +43,10 @@ android {
         // behaviour, and none of that can be verified without a device to run it on.
         targetSdk = 35
         // Must increase every release or Android refuses the upgrade.
-        versionCode = 29
+        versionCode = 32
         // Three components so release tags sort and compare predictably — Obtainium and
         // friends read the tag to decide whether an update exists.
-        versionName = "0.8.0"
+        versionName = "0.10.0"
     }
 
     signingConfigs {
@@ -106,6 +106,9 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
+    // Settings and Refresh glyphs for the app bar. The core set only; the extended
+    // artifact is some thousands of vectors to pick two out of.
+    implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.activity.compose)
 
     implementation(libs.androidx.datastore.preferences)

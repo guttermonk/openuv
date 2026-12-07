@@ -15,11 +15,13 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.guttermonk.openuv.core.UvBand
 import dev.guttermonk.openuv.core.ui.DayChart
 import dev.guttermonk.openuv.widget.UvColors
 
@@ -39,6 +41,7 @@ import dev.guttermonk.openuv.widget.UvColors
 internal fun UvChart(
     chart: DayChart,
     hourLabel: (Int) -> String,
+    valueLabel: (Double) -> String,
     modifier: Modifier = Modifier,
 ) {
     val dark = isSystemInDarkTheme()
@@ -48,17 +51,30 @@ internal fun UvChart(
     val label = MaterialTheme.colorScheme.onSurfaceVariant
     val nowColor = MaterialTheme.colorScheme.onSurface
     val labelStyle = TextStyle(fontSize = 11.sp, color = label)
+    // The peak carries the band's own colour, since it is the reading that decides which
+    // band the day reaches at all.
+    val peakStyle = TextStyle(
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = UvColors.band(UvBand.of(chart.peak), dark),
+    )
 
     // Bottom-up band colours become top-down gradient stops, since a canvas measures y
     // from the top and the axis measures UV from the bottom.
+    //
+    // One stop at each band's midpoint rather than two at its edges. Edge stops put two
+    // entries on the same fraction at every boundary, and sorting a list with duplicate
+    // keys left them in whichever order they happened to be built in — which blended each
+    // band towards the one below instead of away from it, and painted an afternoon above
+    // the threshold in the colour of the band beneath it.
+    //
+    // Midpoints also give what a gradient is for: Moderate shading into High across the
+    // boundary rather than stepping at it.
     val stops = chart.bands
-        .flatMap { stop ->
-            listOf(
-                (1f - stop.toY) to UvColors.band(stop.band, dark),
-                (1f - stop.fromY) to UvColors.band(stop.band, dark),
-            )
+        .reversed()
+        .map { stop ->
+            (1f - (stop.fromY + stop.toY) / 2f) to UvColors.band(stop.band, dark)
         }
-        .sortedBy { it.first }
         .toTypedArray()
 
     Canvas(
@@ -108,6 +124,12 @@ internal fun UvChart(
 
         drawNow(chart, plotWidth, plotHeight, nowColor, dark)
         drawHourLabels(chart, plotWidth, plotHeight, measurer, labelStyle, hourLabel)
+
+        // Two numbers rather than a full scale. A UV axis ticked 0,1,2,… is a column of
+        // digits nobody reads; the threshold and the peak are the two values the chart is
+        // actually consulted for, and each is drawn where it belongs rather than in a
+        // gutter the eye has to travel back to.
+        drawValueLabels(chart, plotWidth, plotHeight, measurer, labelStyle, peakStyle, valueLabel)
     }
 }
 
@@ -174,6 +196,48 @@ private fun DrawScope.drawNow(
         color = color,
         radius = 3.5.dp.toPx(),
         center = Offset(x * width, height - y * height),
+    )
+}
+
+/**
+ * The threshold against its own dashed rule, and the peak against its own point.
+ *
+ * Both are placed so the number sits next to the thing it describes. A peak label pushed
+ * against the top of the plot is clamped inward rather than clipped, and flips below its
+ * point when there is no room above.
+ */
+private fun DrawScope.drawValueLabels(
+    chart: DayChart,
+    width: Float,
+    height: Float,
+    measurer: TextMeasurer,
+    thresholdStyle: TextStyle,
+    peakStyle: TextStyle,
+    valueLabel: (Double) -> String,
+) {
+    val thresholdY = height - chart.thresholdY * height
+    if (thresholdY in 0f..height) {
+        val text = measurer.measure(valueLabel(chart.threshold), thresholdStyle)
+        drawText(
+            textLayoutResult = text,
+            topLeft = Offset(
+                x = width - text.size.width,
+                y = (thresholdY - text.size.height - 2.dp.toPx()).coerceAtLeast(0f),
+            ),
+        )
+    }
+
+    val peakX = chart.peakX ?: return
+    val peakY = height - (chart.peak / chart.maxUv).toFloat() * height
+    val text = measurer.measure(valueLabel(chart.peak), peakStyle)
+    val above = peakY - text.size.height - 4.dp.toPx()
+
+    drawText(
+        textLayoutResult = text,
+        topLeft = Offset(
+            x = (peakX * width - text.size.width / 2f).coerceIn(0f, width - text.size.width),
+            y = if (above >= 0f) above else peakY + 4.dp.toPx(),
+        ),
     )
 }
 

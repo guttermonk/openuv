@@ -29,6 +29,7 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 
 # Versionless: governed by the Compose BOM below.
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+androidx-compose-material-icons = { module = "androidx.compose.material:material-icons-core" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 

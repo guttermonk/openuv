@@ -254,37 +254,41 @@ class FaceGeometryTest {
     }
 
     @Test
-    fun `the compact face has almost no slack beyond its cap`() {
-        // How narrowly the above holds: six rows need about 104dp of an 83.6dp budget and
-        // fit only because the floor permits a 20% squeeze. One further row, or one notably
-        // taller, would clip instead of shrinking — so the cap is also what keeps the floor
-        // from being asked for more than it can give.
+    fun `uncapped, the compact face would now clip rather than merely shrink`() {
+        // This used to say the opposite, and the change is the point. With six rows the
+        // face fit at the floor with nothing to spare, so the cap was earning its place on
+        // legibility alone. Splitting peak and average into separate rows made seven, and
+        // seven need about 118dp of an 83.6dp budget — 94 even squeezed to 80%, which the
+        // floor refuses to go below. The cap now prevents clipping outright.
         val needed = FaceGeometry.contentDp(WidgetFace.COMPACT, WidgetRows())
         val budget = FaceGeometry.budgetDp.getValue(WidgetFace.COMPACT)
 
         assertTrue(
-            needed * WidgetAppearance.MIN_TEXT_SCALE <= budget + TOLERANCE,
-            "six rows need ${needed * WidgetAppearance.MIN_TEXT_SCALE} of $budget",
-        )
-        assertTrue(
-            needed * WidgetAppearance.MIN_TEXT_SCALE > budget * 0.99f,
-            "there should be essentially no slack left; recheck the cap if this loosens",
+            needed * WidgetAppearance.MIN_TEXT_SCALE > budget,
+            "seven rows squeezed to the floor need " +
+                "${needed * WidgetAppearance.MIN_TEXT_SCALE} against $budget",
         )
     }
 
     @Test
     fun `the 1x1 has arithmetic room for a third row that was never measured`() {
-        // Recorded rather than acted on. All three of its optional rows compute to about
+        // Recorded rather than acted on. Three of its four optional rows compute to about
         // 101%, which would argue for a cap of 3 — but the only measurement ever taken on
         // that face was of two rows, and extrapolating from the line estimates is precisely
         // what has been wrong in both directions before. The cap stays where the evidence
         // is until a third row has actually been looked at on a screen.
-        val all = WidgetFace.MINI.optional.fold(WidgetRows.NONE) { rows, row ->
-            rows.with(row, true)
-        }
+        val three = WidgetFace.MINI.optional
+            .take(3)
+            .fold(WidgetRows.NONE) { rows, row -> rows.with(row, true) }
 
-        assertTrue(FaceGeometry.drawnScale(WidgetFace.MINI, all, 1.4f) > 1f)
+        assertTrue(FaceGeometry.drawnScale(WidgetFace.MINI, three, 1.4f) > 1f)
         assertEquals(2, WidgetFace.MINI.cap)
+
+        // A fourth does not, which is where the extrapolation would have ended anyway.
+        val four = WidgetFace.MINI.optional
+            .fold(WidgetRows.NONE) { rows, row -> rows.with(row, true) }
+
+        assertTrue(FaceGeometry.drawnScale(WidgetFace.MINI, four, 1.4f) < 1f)
     }
 
     @Test
@@ -401,7 +405,7 @@ class FaceGeometryTest {
         // larger text" check has to ask what a row actually costs rather than assume.
         val full = WidgetFace.LARGE.defaults
 
-        listOf(WidgetRows.Row.BAND, WidgetRows.Row.PEAK_AVERAGE).forEach { row ->
+        listOf(WidgetRows.Row.BAND, WidgetRows.Row.AVERAGE).forEach { row ->
             assertEquals(
                 FaceGeometry.contentDp(WidgetFace.LARGE, full),
                 FaceGeometry.contentDp(WidgetFace.LARGE, full.with(row, false)),
@@ -412,7 +416,7 @@ class FaceGeometryTest {
     }
 
     /** Every row set a face would actually accept — within its own rows and its own cap. */
-    private fun legalRowSets(face: WidgetFace): List<WidgetRows> = (0 until 64)
+    private fun legalRowSets(face: WidgetFace): List<WidgetRows> = (0 until 128)
         .map { bits ->
             WidgetRows.Row.OPTIONAL.foldIndexed(WidgetRows.NONE) { index, rows, row ->
                 rows.with(row, bits shr index and 1 == 1)

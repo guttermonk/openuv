@@ -171,9 +171,17 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
                     maxLines = 1,
                 )
 
-                WidgetRows.Row.PEAK_AVERAGE -> model.todayPeak?.let { peak ->
+                WidgetRows.Row.PEAK -> model.todayPeak?.let { peak ->
                     Text(
-                        text = peak + (model.todayAverage?.let { " ⌀$it" } ?: ""),
+                        text = peak,
+                        style = TextStyle(fontSize = style.sp(12), color = style.secondaryText),
+                        maxLines = 1,
+                    )
+                }
+
+                WidgetRows.Row.AVERAGE -> model.todayAverage?.let { average ->
+                    Text(
+                        text = "⌀$average",
                         style = TextStyle(fontSize = style.sp(12), color = style.secondaryText),
                         maxLines = 1,
                     )

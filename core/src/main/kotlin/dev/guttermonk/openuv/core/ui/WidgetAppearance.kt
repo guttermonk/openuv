@@ -73,7 +73,8 @@ data class WidgetRows(
     val band: Boolean = true,
     val advice: Boolean = true,
     val window: Boolean = true,
-    val peakAverage: Boolean = true,
+    val peak: Boolean = true,
+    val average: Boolean = true,
     val tomorrow: Boolean = true,
     val footer: Boolean = true,
     /**
@@ -99,7 +100,8 @@ data class WidgetRows(
         Row.BAND -> band
         Row.ADVICE -> advice
         Row.WINDOW -> window
-        Row.PEAK_AVERAGE -> peakAverage
+        Row.PEAK -> peak
+        Row.AVERAGE -> average
         Row.TOMORROW -> tomorrow
         Row.FOOTER -> footer
     }
@@ -148,7 +150,8 @@ data class WidgetRows(
         Row.BAND -> copy(band = on)
         Row.ADVICE -> copy(advice = on)
         Row.WINDOW -> copy(window = on)
-        Row.PEAK_AVERAGE -> copy(peakAverage = on)
+        Row.PEAK -> copy(peak = on)
+        Row.AVERAGE -> copy(average = on)
         Row.TOMORROW -> copy(tomorrow = on)
         Row.FOOTER -> copy(footer = on)
     }
@@ -163,7 +166,8 @@ data class WidgetRows(
         band = band && other.band,
         advice = advice && other.advice,
         window = window && other.window,
-        peakAverage = peakAverage && other.peakAverage,
+        peak = peak && other.peak,
+        average = average && other.average,
         tomorrow = tomorrow && other.tomorrow,
         footer = footer && other.footer,
     )
@@ -174,7 +178,8 @@ data class WidgetRows(
         BAND("band"),
         ADVICE("advice"),
         WINDOW("window"),
-        PEAK_AVERAGE("peak_average"),
+        PEAK("peak"),
+        AVERAGE("average"),
         TOMORROW("tomorrow"),
         FOOTER("footer"),
         ;
@@ -190,7 +195,8 @@ data class WidgetRows(
             band = false,
             advice = false,
             window = false,
-            peakAverage = false,
+            peak = false,
+            average = false,
             tomorrow = false,
             footer = false,
         )
@@ -221,8 +227,14 @@ enum class WidgetFace(
     val cap: Int?,
     val defaults: WidgetRows,
 ) {
-    /** 4x2 down to 2x1. Six rows fit at the default scale, so nothing is capped. */
-    LARGE("large", ALL_OPTIONAL, null, WidgetRows()),
+    /**
+     * 4x2 down to 2x1. Every row fits at the default scale, so nothing is capped.
+     *
+     * The peak is still off by default, as on the other two: it sits beside the reading,
+     * and listing it among the day's figures as well would print it twice. Costs no height
+     * here either way — it shares the window's line — so this is about reading, not room.
+     */
+    LARGE("large", ALL_OPTIONAL, null, WidgetRows(peak = false)),
 
     /**
      * 2x1. Four lines beside the number, which is what it has always drawn — so the cap
@@ -236,7 +248,10 @@ enum class WidgetFace(
             band = true,
             advice = false,
             window = true,
-            peakAverage = true,
+            // The peak now sits beside the reading itself, so a row repeating it would
+            // spend one of four lines saying the same thing twice.
+            peak = false,
+            average = true,
             tomorrow = false,
             footer = true,
         ),
@@ -252,13 +267,19 @@ enum class WidgetFace(
      */
     MINI(
         "mini",
-        setOf(WidgetRows.Row.BAND, WidgetRows.Row.WINDOW, WidgetRows.Row.PEAK_AVERAGE),
+        setOf(
+            WidgetRows.Row.BAND,
+            WidgetRows.Row.WINDOW,
+            WidgetRows.Row.PEAK,
+            WidgetRows.Row.AVERAGE,
+        ),
         2,
         WidgetRows(
             band = false,
             advice = false,
             window = true,
-            peakAverage = true,
+            peak = false,
+            average = true,
             tomorrow = false,
             footer = false,
         ),
@@ -325,7 +346,8 @@ enum class WidgetFace(
             WidgetRows.Row.TOMORROW,
             WidgetRows.Row.BAND,
             WidgetRows.Row.ADVICE,
-            WidgetRows.Row.PEAK_AVERAGE,
+            WidgetRows.Row.AVERAGE,
+            WidgetRows.Row.PEAK,
             WidgetRows.Row.WINDOW,
         )
     }
@@ -350,6 +372,19 @@ data class FaceSettings(
     val textScale: Float = WidgetAppearance.DEFAULT_TEXT_SCALE,
     /** Room between the background and the text. Trades directly against [textScale]. */
     val padding: WidgetPadding = WidgetPadding.NORMAL,
+    /**
+     * Whether today's peak is drawn beside the current reading, as `2/7.4`.
+     *
+     * Not a row, and so not subject to the cap: it rides on a line that is always drawn
+     * and costs no height of its own. Separate from [WidgetRows.Row.PEAK] because the two
+     * answer different questions — this one puts the peak where the decision is made, and
+     * that one lists it among the day's figures. Wanting the first without the second is
+     * the common case, which is why the row now defaults off.
+     *
+     * On at the default: the reading at 8am tells you almost nothing on its own, and the
+     * peak is what decides whether sunscreen goes in the bag.
+     */
+    val headlinePeak: Boolean = true,
 ) {
     companion object {
         fun defaults(face: WidgetFace): FaceSettings = FaceSettings(face.defaults)
@@ -418,6 +453,8 @@ data class WidgetAppearance(
         settings(face).textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
 
     fun paddingFor(face: WidgetFace): WidgetPadding = settings(face).padding
+
+    fun headlinePeakOn(face: WidgetFace): Boolean = settings(face).headlinePeak
 
     /** Changes one face, normalising whatever comes back so no illegal set can be stored. */
     fun mapFace(

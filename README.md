@@ -6,8 +6,9 @@ and stop times of the day's danger window and that window's peak and average.
 Three key-free upstreams are supported so a dead primary can be failed over to a fallback
 of your choosing. No API keys, no accounts, no secrets in the repo.
 
-Three widget sizes: a 4×2 showing today's window, peak, average and WHO protection advice
-with tomorrow below it; a 2×1 and a 1×1 showing today alone.
+Four widget sizes: a 4×2 showing today's window, peak, average and WHO protection advice
+with tomorrow below it; a 4×1 and a 2×1 sharing one layout; and a 1×1 showing today alone.
+Tapping any of them opens the app, which shows the same forecast with a chart of the day.
 
 ## Building
 
@@ -164,7 +165,7 @@ label a lie. Each source gets a 6-second budget, and every attempt is recorded s
 can show what happened.
 
 A failure memo skips a source that failed within the last 15 minutes, saving a repeated
-timeout on tap-to-refresh bursts. It is in-memory, so process death clears it — across a
+timeout when refreshes come in bursts. It is in-memory, so process death clears it — across a
 half-hourly refresh it rarely applies, which is deliberate. Crucially it **cannot starve the
 chain**: if every source is suppressed the memo is ignored and all are retried, since three
 simultaneous upstream outages are far less likely than airplane mode or a captive portal.
@@ -230,11 +231,11 @@ text, since the height budget is fixed and a shorter list divides into it furthe
 settings screen names the size the widget will really draw at whenever that is below the one
 you asked for.
 
-Three providers rather than three size buckets of one, because `minWidth`/`minHeight` are
-declared per provider: a widget whose minimum is 4×2 can never be resized down to one cell.
-Both read the same cache through the same presenter, so they cannot disagree, and
-`RefreshAction` updates **both** — refreshing only the face that was tapped is the easy bug,
-and it leaves the other one looking broken.
+Four providers rather than size buckets of one, because `minWidth`/`minHeight` are declared
+per provider: a widget whose minimum is 4×2 can never be resized down to one cell. All four
+read the same cache through the same presenter, so they cannot disagree, and every refresh
+redraws **all** of them — redrawing only one is the easy bug, and it leaves the others
+looking broken.
 
 The 1×1 has no room for the footer, so staleness shows as a desaturated number plus a corner
 dot — severity reads from hue, age from saturation. A one-character source initial appears
@@ -242,7 +243,8 @@ there **only when a non-primary source served**. Normally it is absent, because 
 reading came from your first choice; it turns up exactly when the number came from somewhere
 that might read two UV points differently.
 
-Refreshing is handled by the adaptive schedule described above, plus tap.
+Tapping a widget opens the app. Refreshing is handled by the adaptive schedule described
+below, and by the app's own Refresh button, which redraws every widget with it.
 
 ## Refreshing
 
@@ -267,10 +269,10 @@ has exactly one failure mode and it is fatal — drop a single link and it never
 so a plain **periodic backstop** runs every six hours and re-seeds it. Both run the same
 worker, so a backstop run naturally restarts the chain.
 
-Scheduling is (re)seeded when a widget is added, when settings are saved, and on every
-manual tap. It is cancelled only when **both** providers have zero instances: `onDisabled`
-fires when the last instance of *one* provider goes away, so cancelling there would stop
-refreshing the other face while it is still on the home screen.
+Scheduling is (re)seeded when a widget is added, when settings are saved, and on a manual
+refresh. It is cancelled only when **every** provider has zero instances: `onDisabled` fires
+when the last instance of *one* provider goes away, so cancelling there would stop refreshing
+the others while they are still on the home screen.
 
 `updatePeriodMillis` stays `0`. Its floor is 30 minutes, it fires unreliably, and it carries
 no network guarantee.

@@ -25,7 +25,8 @@ object FaceGeometry {
         WidgetRows.Row.NUMBER to 36f,
         WidgetRows.Row.BAND to 14f,
         WidgetRows.Row.WINDOW to 18f,
-        WidgetRows.Row.PEAK_AVERAGE to 15f,
+        WidgetRows.Row.PEAK to 15f,
+        WidgetRows.Row.AVERAGE to 15f,
     )
 
     /**
@@ -50,7 +51,8 @@ object FaceGeometry {
         WidgetRows.Row.BAND to 14f,
         WidgetRows.Row.ADVICE to 14f,
         WidgetRows.Row.WINDOW to 19f,
-        WidgetRows.Row.PEAK_AVERAGE to 14f,
+        WidgetRows.Row.PEAK to 14f,
+        WidgetRows.Row.AVERAGE to 14f,
         WidgetRows.Row.TOMORROW to 14f,
         WidgetRows.Row.FOOTER to 13f,
     )

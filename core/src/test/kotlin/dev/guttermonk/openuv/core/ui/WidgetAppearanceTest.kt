@@ -150,7 +150,7 @@ class WidgetAppearanceTest {
         // through and shedding something else would mean the user's last choice removed a
         // row they had already chosen.
         val full = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
-            .with(WidgetRows.Row.PEAK_AVERAGE, true)
+            .with(WidgetRows.Row.AVERAGE, true)
 
         assertEquals(2, WidgetFace.MINI.cap)
         assertEquals(2, full.shown)
@@ -167,7 +167,7 @@ class WidgetAppearanceTest {
 
         assertEquals(4, everything.shown)
         assertTrue(everything.window, "the window is what the widget is for")
-        assertTrue(everything.peakAverage)
+        assertTrue(everything.average)
         // The footer and tomorrow are the first two to go.
         assertTrue(!everything.footer)
         assertTrue(!everything.tomorrow)
@@ -175,7 +175,7 @@ class WidgetAppearanceTest {
 
     @Test
     fun `rows read back are legal for every face, whatever was stored`() {
-        // Exhaustive over all 64 row sets: a face must be able to draw whatever it is
+        // Exhaustive over all 128 row sets: a face must be able to draw whatever it is
         // handed, because preferences outlive the code that wrote them.
         allRowSets().forEach { stored ->
             WidgetFace.entries.forEach { face ->
@@ -254,12 +254,12 @@ class WidgetAppearanceTest {
         val lines = mapOf(
             WidgetRows.Row.NUMBER to 36f,
             WidgetRows.Row.WINDOW to 18f,
-            WidgetRows.Row.PEAK_AVERAGE to 15f,
+            WidgetRows.Row.AVERAGE to 15f,
         )
         val budget = 90f
 
         val both = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
-            .with(WidgetRows.Row.PEAK_AVERAGE, true)
+            .with(WidgetRows.Row.AVERAGE, true)
         val justWindow = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
 
         val withBoth = WidgetAppearance.fitScale(1.4f, budget, both.contentDp(lines))
@@ -366,7 +366,8 @@ class WidgetAppearanceTest {
         assertEquals("band", WidgetRows.Row.BAND.slug)
         assertEquals("advice", WidgetRows.Row.ADVICE.slug)
         assertEquals("window", WidgetRows.Row.WINDOW.slug)
-        assertEquals("peak_average", WidgetRows.Row.PEAK_AVERAGE.slug)
+        assertEquals("peak", WidgetRows.Row.PEAK.slug)
+        assertEquals("average", WidgetRows.Row.AVERAGE.slug)
         assertEquals("tomorrow", WidgetRows.Row.TOMORROW.slug)
         assertEquals("footer", WidgetRows.Row.FOOTER.slug)
 
@@ -443,7 +444,12 @@ class WidgetAppearanceTest {
 
         // And the subset itself really did reorder.
         assertEquals(
-            listOf(WidgetRows.Row.WINDOW, WidgetRows.Row.PEAK_AVERAGE, WidgetRows.Row.BAND),
+            listOf(
+                WidgetRows.Row.WINDOW,
+                WidgetRows.Row.PEAK,
+                WidgetRows.Row.BAND,
+                WidgetRows.Row.AVERAGE,
+            ),
             moved.ordered().filter { it in subset },
         )
     }
@@ -476,6 +482,64 @@ class WidgetAppearanceTest {
         assertEquals(
             arranged.ordered(),
             WidgetFace.LARGE.normalize(arranged).ordered(),
+        )
+    }
+
+    @Test
+    fun `peak and average are separate choices`() {
+        // They were one row, which meant wanting the average without the peak — now that
+        // the peak sits beside the reading — could not be asked for.
+        val averageOnly = WidgetRows.NONE.with(WidgetRows.Row.AVERAGE, true)
+
+        assertTrue(averageOnly.shows(WidgetRows.Row.AVERAGE))
+        assertTrue(!averageOnly.shows(WidgetRows.Row.PEAK))
+        assertEquals(1, averageOnly.shown)
+    }
+
+    @Test
+    fun `no face shows the peak twice by default`() {
+        // The headline carries it, so a row repeating it would spend a line of a capped
+        // face saying the same thing twice.
+        val defaults = WidgetAppearance()
+
+        WidgetFace.entries.forEach { face ->
+            assertTrue(defaults.headlinePeakOn(face), "$face should lead with the peak")
+            assertTrue(
+                !defaults.rowsFor(face).shows(WidgetRows.Row.PEAK),
+                "$face draws the peak twice",
+            )
+        }
+    }
+
+    @Test
+    fun `the peak row is still offered, for anyone who turns the headline one off`() {
+        WidgetFace.entries.forEach { face ->
+            assertTrue(
+                WidgetRows.Row.PEAK in face.optional,
+                "$face cannot show the peak as a row at all",
+            )
+            assertTrue(face.canEnable(WidgetRows.NONE, WidgetRows.Row.PEAK), "$face")
+        }
+    }
+
+    @Test
+    fun `the headline peak is settled per face`() {
+        val off = WidgetAppearance().mapFace(WidgetFace.MINI) { it.copy(headlinePeak = false) }
+
+        assertTrue(!off.headlinePeakOn(WidgetFace.MINI))
+        assertTrue(off.headlinePeakOn(WidgetFace.COMPACT))
+        assertTrue(off.headlinePeakOn(WidgetFace.LARGE))
+    }
+
+    @Test
+    fun `splitting the row did not move any face's budget`() {
+        // The defaults were rearranged — peak out of the rows, average kept — specifically
+        // so each face needs exactly what it needed before. Had that drifted, three
+        // measured calibrations would silently have stopped describing their faces.
+        assertEquals(75f, FaceGeometry.contentDp(WidgetFace.MINI, WidgetFace.MINI.defaults))
+        assertEquals(
+            76f,
+            FaceGeometry.contentDp(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults),
         )
     }
 
@@ -572,8 +636,8 @@ class WidgetAppearanceTest {
     private fun scaled(face: WidgetFace, scale: Float) = WidgetAppearance()
         .mapFace(face) { it.copy(textScale = scale) }
 
-    /** All 64 combinations, for the checks that have to hold whatever is on disk. */
-    private fun allRowSets(): List<WidgetRows> = (0 until 64).map { bits ->
+    /** All 128 combinations, for the checks that have to hold whatever is on disk. */
+    private fun allRowSets(): List<WidgetRows> = (0 until 128).map { bits ->
         WidgetRows.Row.OPTIONAL.foldIndexed(WidgetRows.NONE) { index, rows, row ->
             rows.with(row, bits shr index and 1 == 1)
         }

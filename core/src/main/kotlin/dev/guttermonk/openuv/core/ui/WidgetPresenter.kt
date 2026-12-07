@@ -132,6 +132,14 @@ data class WindowView(
     val end: String,
     /** Hour-rounded form for the 1x1: `8–18`. Rounds outward. */
     val compact: String,
+    /**
+     * Hour-rounded like [compact], but keeping am/pm or the 24-hour pair.
+     *
+     * For the 2x1, where "8:34am → 5:58pm" does not fit but "8–6" alone is ambiguous at
+     * exactly the hours that matter — an unqualified 6 beside a UV reading reads as the
+     * morning about as readily as the evening.
+     */
+    val rounded: String,
     val peak: String,
     val average: String,
     val startClipped: Boolean,
@@ -199,6 +207,7 @@ class WidgetPresenter(
         start = if (window.startClipped) "≤${time(window.start.toLocalTime())}" else time(window.start.toLocalTime()),
         end = if (window.endClipped) "≥${time(window.end.toLocalTime())}" else time(window.end.toLocalTime()),
         compact = "${window.compactStartHour}–${window.compactEndHour}",
+        rounded = "${hour(window.compactStartHour)}–${hour(window.compactEndHour)}",
         peak = oneDecimal(window.peak),
         average = oneDecimal(window.average),
         startClipped = window.startClipped,
@@ -240,6 +249,21 @@ class WidgetPresenter(
             }
             val suffix = if (at.hour < 12) "am" else "pm"
             String.format(Locale.ROOT, "%d:%02d%s", hour, at.minute, suffix)
+        }
+    }
+
+    /**
+     * A whole hour, qualified: `8am`, `6pm`, or bare on a 24-hour device.
+     *
+     * Both ends carry the suffix. Dropping the first would save two characters and cost
+     * the reading: a window is not always within one half of the day, and "11–6pm" has to
+     * be puzzled over in a way "11am–6pm" does not.
+     */
+    private fun hour(of: Int): String = when (timeFormat) {
+        TimeFormat.H24 -> of.toString()
+        TimeFormat.H12 -> {
+            val twelve = if (of % 12 == 0) 12 else of % 12
+            "$twelve${if (of < 12 || of == 24) "am" else "pm"}"
         }
     }
 

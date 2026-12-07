@@ -41,6 +41,8 @@ internal data class FaceStyle(
     val cornerRadius: Dp?,
     /** Room between the background and the text, already resolved for this face. */
     val contentPadding: Dp,
+    /** Whether the headline carries today's peak beside the current reading. */
+    val headlinePeak: Boolean,
     val scale: Float,
     /**
      * Which rows to draw: the user's choice for this face, already normalised against what
@@ -179,6 +181,7 @@ internal data class FaceStyle(
                 contentPadding = FaceGeometry
                     .containerPaddingDp(face, appearance.paddingFor(face).factor)
                     .dp,
+                headlinePeak = appearance.headlinePeakOn(face),
                 scale = scale,
                 rows = rows,
             )

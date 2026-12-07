@@ -42,6 +42,15 @@ object RefreshSchedule {
     /** Used when the cached forecast cannot answer for the present at all. */
     val RETRY: Duration = Duration.ofMinutes(15)
 
+    /**
+     * How long after local midnight to wake.
+     *
+     * Not zero: a wake aimed at exactly midnight can land a moment before it on a device
+     * whose clock has drifted, and would then recompute the very day it was meant to leave
+     * behind. Two minutes is well inside the margin and costs nothing.
+     */
+    val MIDNIGHT_MARGIN: Duration = Duration.ofMinutes(2)
+
     fun next(
         forecast: UvForecast,
         now: Instant,
@@ -51,6 +60,22 @@ object RefreshSchedule {
         if (!forecast.covers(now)) return RETRY
 
         val zone = forecast.zone
+
+        // Whatever the shape of the day argues for, never sleep through the moment the day
+        // itself changes. Everything the face shows is labelled "today", and a widget that
+        // last drew at 22:00 would go on calling yesterday's window today until something
+        // else happened to wake it — the one kind of staleness the face does not mark,
+        // because the reading really is recent. It is the date that has moved.
+        return minOf(byDayShape(forecast, now, threshold, zone), untilAfterMidnight(now, zone))
+            .coerceAtLeast(MIN)
+    }
+
+    private fun byDayShape(
+        forecast: UvForecast,
+        now: Instant,
+        threshold: Double,
+        zone: java.time.ZoneId,
+    ): Duration {
         val nowLocal = now.atZone(zone)
         val today = DangerWindows.compute(forecast, nowLocal.toLocalDate(), threshold)
 
@@ -67,6 +92,22 @@ object RefreshSchedule {
 
         // Deep winter, or high latitude: nothing will cross the threshold in range.
         return MAX
+    }
+
+    /**
+     * Time until just after the next local midnight.
+     *
+     * Built from the zone's own calendar rather than by adding 24 hours, so the clocks
+     * going forward or back does not move it off midnight by an hour.
+     */
+    private fun untilAfterMidnight(now: Instant, zone: java.time.ZoneId): Duration {
+        val midnight = now.atZone(zone)
+            .toLocalDate()
+            .plusDays(1)
+            .atStartOfDay(zone)
+            .toInstant()
+
+        return Duration.between(now, midnight.plus(MIDNIGHT_MARGIN))
     }
 
     private fun sleepUntilJustBefore(now: Instant, start: Instant): Duration {

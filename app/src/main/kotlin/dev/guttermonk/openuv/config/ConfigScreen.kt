@@ -438,6 +438,26 @@ private fun WidgetsTab(
         },
     )
     Hint(stringResource(R.string.config_rows_reorder_note))
+
+    // Above the rows rather than among them: it costs no line, so it is not subject to the
+    // cap and listing it with things that are would misrepresent both.
+    Section(stringResource(R.string.config_headline_peak))
+    RowToggle(
+        label = R.string.config_headline_peak_label,
+        checked = appearance.headlinePeakOn(face),
+        enabled = true,
+        held = false,
+        onToggle = {
+            onChange { current ->
+                current.mapFace(face) { it.copy(headlinePeak = !it.headlinePeak) }
+            }
+        },
+        onMoveBy = {},
+        onDrag = {},
+        onDragEnd = {},
+        showHandle = false,
+    )
+    Hint(stringResource(R.string.config_headline_peak_note))
     Hint(
         if (cap == null) {
             stringResource(R.string.config_show_note)
@@ -513,7 +533,8 @@ private fun rowLabel(row: WidgetRows.Row): Int = when (row) {
     WidgetRows.Row.BAND -> R.string.config_row_band
     WidgetRows.Row.ADVICE -> R.string.config_row_advice
     WidgetRows.Row.WINDOW -> R.string.config_row_window
-    WidgetRows.Row.PEAK_AVERAGE -> R.string.config_row_peak
+    WidgetRows.Row.PEAK -> R.string.config_row_peak
+    WidgetRows.Row.AVERAGE -> R.string.config_row_average
     WidgetRows.Row.TOMORROW -> R.string.config_row_tomorrow
     WidgetRows.Row.FOOTER -> R.string.config_row_footer
     // Never reached: the number is not in Row.OPTIONAL, which is what this iterates.
@@ -619,6 +640,8 @@ private fun RowToggle(
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
+    /** False for a switch that is not a row and so has nothing to reorder. */
+    showHandle: Boolean = true,
 ) {
     val name = stringResource(label)
     val moveUp = stringResource(R.string.config_row_move_up, name)
@@ -628,16 +651,18 @@ private fun RowToggle(
         modifier = modifier
             .fillMaxWidth()
             .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(moveUp) { onMoveBy(-1); true },
-                    CustomAccessibilityAction(moveDown) { onMoveBy(1); true },
-                )
+                if (showHandle) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(moveUp) { onMoveBy(-1); true },
+                        CustomAccessibilityAction(moveDown) { onMoveBy(1); true },
+                    )
+                }
             }
             .clickable(enabled = enabled, onClick = onToggle)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        if (showHandle) Text(
             text = "≡",
             style = MaterialTheme.typography.titleMedium,
             color = if (held) {
