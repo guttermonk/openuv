@@ -201,13 +201,19 @@ are the ones under test. The canvas only multiplies fractions by its own size.
 
 Settings are reached from the top bar.
 
-## The three widgets
+## The four widgets
 
-| | Cells | Rows | Shows by default |
-| --- | --- | --- | --- |
-| **UV index** | 4×2, resizable to 2×1 | all six | Number, band, protection advice, `8:34 → 17:58`, peak and average, tomorrow, and a footer naming the source and its age |
-| **UV index (compact)** | 2×1, fixed | pick 4 of 6 | Number, band, `8:34 → 17:58`, peak and average, footer |
-| **UV index (minimal)** | 1×1, fixed | pick 2 of 3 | Number, `8–18`, `9.4 ⌀6.9` |
+| | Cells | Face | Rows | Shows by default |
+| --- | --- | --- | --- | --- |
+| **UV index** | 4×2, resizable to 2×1 | Large | all six | Number, band, protection advice, `8:34 → 17:58`, peak and average, tomorrow, and a footer naming the source and its age |
+| **UV index (wide)** | 4×1, resizable to 2×1 | Compact | pick 4 of 6 | Number, band, `8:34 → 17:58`, peak and average, footer |
+| **UV index (compact)** | 2×1, resizable | Compact | pick 4 of 6 | as above |
+| **UV index (minimal)** | 1×1, fixed | Minimal | pick 2 of 3 | Number, `8–18`, `9.4 ⌀6.9` |
+
+The 4×1 and the 2×1 share one configuration because rows and text size are bounded by
+**height**, and the two are the same single cell tall — the same four lines, the same budget,
+the same cap. The extra width only stops those lines running out of room, which needs no
+setting of its own.
 
 Rows are configured **per widget**, because a single shared list could only ever be honoured
 by the largest — a global switch reading "Protection advice: on" while the 1×1 quietly

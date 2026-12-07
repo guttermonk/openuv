@@ -13,6 +13,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dev.guttermonk.openuv.widget.UvCompactWidgetReceiver
 import dev.guttermonk.openuv.widget.UvMiniWidgetReceiver
+import dev.guttermonk.openuv.widget.UvWideWidgetReceiver
 import dev.guttermonk.openuv.widget.UvWidgetReceiver
 import java.time.Duration
 import java.util.concurrent.TimeUnit
@@ -41,6 +42,7 @@ object RefreshScheduler {
     private val providers = listOf(
         UvWidgetReceiver::class.java,
         UvCompactWidgetReceiver::class.java,
+        UvWideWidgetReceiver::class.java,
         UvMiniWidgetReceiver::class.java,
     )
 
@@ -68,11 +70,11 @@ object RefreshScheduler {
     }
 
     /**
-     * Called from both receivers' `onEnabled`/`onDisabled`.
+     * Called from every receiver's `onEnabled`/`onDisabled`.
      *
-     * The combined count across both providers is what matters. `onDisabled` fires when the
+     * The combined count across all providers is what matters. `onDisabled` fires when the
      * last instance of *one* provider goes away, so cancelling there would stop refreshing
-     * the other face while it is still on the home screen.
+     * the others while they are still on the home screen.
      */
     fun onWidgetPresenceChanged(context: Context) {
         val manager = AppWidgetManager.getInstance(context)

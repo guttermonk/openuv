@@ -8,6 +8,9 @@
     <string name="widget_compact_label">UV index (compact)</string>
     <string name="widget_compact_description">Everything the large widget shows, in two cells by one.</string>
 
+    <string name="widget_wide_label">UV index (wide)</string>
+    <string name="widget_wide_description">The compact layout across four cells, so its lines have room to finish.</string>
+
     <string name="widget_mini_label">UV index (minimal)</string>
     <string name="widget_mini_description">UV index, danger hours, peak and average in one cell.</string>
 
@@ -88,9 +91,11 @@
     <string name="config_tab_appearance">Appearance</string>
 
     <string name="config_widget">Widget</string>
-    <string name="config_face_large">Large 4&#215;2</string>
-    <string name="config_face_compact">Compact 2&#215;1</string>
-    <string name="config_face_mini">Minimal 1&#215;1</string>
+    <string name="config_face_large">Large</string>
+    <string name="config_face_compact">Compact</string>
+    <string name="config_face_mini">Minimal</string>
+    <!-- Which placed widgets each of the three settings groups governs. -->
+    <string name="config_face_sizes">Large is the 4&#215;2. Compact is the 2&#215;1 and the 4&#215;1, which draw the same face. Minimal is the 1&#215;1.</string>
 
     <string name="config_background">Background</string>
     <string name="config_background_none">None</string>

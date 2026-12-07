@@ -14,6 +14,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 private val FACES: List<Pair<Class<*>, () -> GlanceAppWidget>> = listOf(
     UvWidgetReceiver::class.java to { UvWidget() },
     UvCompactWidgetReceiver::class.java to { UvCompactWidget() },
+    UvWideWidgetReceiver::class.java to { UvWideWidget() },
     UvMiniWidgetReceiver::class.java to { UvMiniWidget() },
 )
 

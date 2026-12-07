@@ -405,6 +405,9 @@ private fun WidgetsTab(
             )
         }
     }
+    // The chips name faces, not sizes, and one face now covers two of them — the 2x1 and
+    // the 4x1 are the same height and so take the same rows and text size.
+    Hint(stringResource(R.string.config_face_sizes))
 
     Section(
         if (cap == null) {

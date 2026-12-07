@@ -76,6 +76,22 @@
                 android:resource="@xml/uv_compact_widget_info" />
         </receiver>
 
+        <!--
+          Four cells by one. Draws the same face as the 2x1 and reads the same settings:
+          rows and text size are bounded by height, and these two are the same height.
+        -->
+        <receiver
+            android:name=".widget.UvWideWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_wide_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/uv_wide_widget_info" />
+        </receiver>
+
         <receiver
             android:name=".widget.UvMiniWidgetReceiver"
             android:exported="true"
