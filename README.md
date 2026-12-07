@@ -181,6 +181,26 @@ completely wrong. A cached forecast whose series no longer reaches the present i
 expired rather than merely old, since it cannot report a current reading however recently it
 was written.
 
+## The app
+
+Opening OpenUV shows the forecast, not its preferences: the current reading in its band
+colour, the WHO advice for it, today's danger window with peak and average, tomorrow's, and
+which source answered and how long ago.
+
+Above those sits a chart of the day's UV against time. Its fill is a vertical gradient
+through the WHO band colours, so the curve is coloured by the danger it represents **at every
+height** rather than by one colour taken from its peak — a morning that climbs out of Low and
+back reads as exactly that. The danger window is shaded, the protection threshold is a dashed
+rule, and a marker sits on the curve at the current hour. The chart spans first light to last
+rather than midnight to midnight, since most of a day is zero and plotting it would spend the
+width on a flat line.
+
+All of the positional arithmetic — where the span starts, how high the axis reaches, which
+band belongs at which height — is `DayChart` in `:core`, so the decisions that can be wrong
+are the ones under test. The canvas only multiplies fractions by its own size.
+
+Settings are reached from the top bar.
+
 ## The three widgets
 
 | | Cells | Rows | Shows by default |

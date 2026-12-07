@@ -23,13 +23,32 @@ object UvColors {
      * widget the green and the violet both lose most of their contrast, so the night
      * variants are lightened versions of the same hues rather than the canonical ones.
      */
-    fun band(band: UvBand): ColorProvider = when (band) {
-        UvBand.LOW -> dayNight(Color(0xFF2E7D32), Color(0xFF7CC47F))
-        UvBand.MODERATE -> dayNight(Color(0xFF8D6E00), Color(0xFFE8C341))
-        UvBand.HIGH -> dayNight(Color(0xFFCF5300), Color(0xFFFF9E4A))
-        UvBand.VERY_HIGH -> dayNight(Color(0xFFC62828), Color(0xFFFF7B72))
-        UvBand.EXTREME -> dayNight(Color(0xFF7B1FA2), Color(0xFFCE93D8))
+    fun band(band: UvBand): ColorProvider = onLight(band).let { dayNight(it, onDark(band)) }
+
+    /**
+     * The same palette as plain colours, for the app screen.
+     *
+     * Glance and Compose UI do not share a colour type, and the chart needs real [Color]
+     * values to build a gradient from. Taken from here rather than written out again, so
+     * the chart and the widget cannot drift into disagreeing about what High looks like.
+     */
+    fun onLight(band: UvBand): Color = when (band) {
+        UvBand.LOW -> Color(0xFF2E7D32)
+        UvBand.MODERATE -> Color(0xFF8D6E00)
+        UvBand.HIGH -> Color(0xFFCF5300)
+        UvBand.VERY_HIGH -> Color(0xFFC62828)
+        UvBand.EXTREME -> Color(0xFF7B1FA2)
     }
+
+    fun onDark(band: UvBand): Color = when (band) {
+        UvBand.LOW -> Color(0xFF7CC47F)
+        UvBand.MODERATE -> Color(0xFFE8C341)
+        UvBand.HIGH -> Color(0xFFFF9E4A)
+        UvBand.VERY_HIGH -> Color(0xFFFF7B72)
+        UvBand.EXTREME -> Color(0xFFCE93D8)
+    }
+
+    fun band(band: UvBand, dark: Boolean): Color = if (dark) onDark(band) else onLight(band)
 
     // Raw surfaces and text tones. "LIGHT_" is the colour used *on a light background*.
     val LIGHT_SURFACE = Color(0xFFFCFCFC)

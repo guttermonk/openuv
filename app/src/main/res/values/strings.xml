@@ -39,6 +39,25 @@
     <string name="protection_extra">Avoid midday sun · cover up · SPF 30+</string>
     <string name="tomorrow">tomorrow</string>
 
+    <string name="home_refresh">Refresh</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_today_curve">Today\'s UV</string>
+    <!-- %1$s is the protection threshold, %2$s the day's peak. -->
+    <string name="home_chart_legend">The shaded band is the danger window, above UV %1$s. Today peaks at %2$s.</string>
+    <string name="home_today">Today</string>
+    <string name="home_tomorrow">Tomorrow</string>
+    <string name="home_source">Source</string>
+    <string name="home_peak">Peak</string>
+    <string name="home_average">Average</string>
+    <string name="home_safe_all_day">Safe all day</string>
+    <!-- %1$s is the time the danger window closed. -->
+    <string name="home_window_ended">Ended %1$s</string>
+    <string name="home_no_forecast">No forecast</string>
+    <string name="home_clear_sky">This source reports clear-sky values, so cloud cover may make the real reading lower.</string>
+    <string name="home_following_location">Your location</string>
+    <string name="home_needs_location_detail">Choose a place, or let OpenUV follow your location, and the forecast will appear here.</string>
+    <string name="home_choose_location">Choose a location</string>
+
     <string name="config_title">OpenUV</string>
 
     <string name="config_location">Location</string>

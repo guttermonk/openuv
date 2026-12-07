@@ -33,6 +33,19 @@ enum class UvBand(val label: String, val short: String) {
     EXTREME("Extreme", "EXTREME"),
     ;
 
+    /**
+     * The lowest UV reading in this band. The published WHO boundaries, stated once so a
+     * chart colouring itself by band cannot disagree with [of] about where they fall.
+     */
+    val floor: Double
+        get() = when (this) {
+            LOW -> 0.0
+            MODERATE -> 3.0
+            HIGH -> 6.0
+            VERY_HIGH -> 8.0
+            EXTREME -> 11.0
+        }
+
     companion object {
         fun of(uv: Double): UvBand = when {
             uv < 3.0 -> LOW

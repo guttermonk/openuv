@@ -15,6 +15,7 @@ import dev.guttermonk.openuv.core.source.OpenMeteoSource
 import dev.guttermonk.openuv.core.source.SourceChain
 import dev.guttermonk.openuv.core.source.UvRequest
 import dev.guttermonk.openuv.core.source.UvSource
+import dev.guttermonk.openuv.core.ui.DayChart
 import dev.guttermonk.openuv.core.ui.TimeFormat
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetModel
@@ -48,6 +49,27 @@ sealed interface WidgetSnapshot {
         val nextRefresh: Duration,
         override val appearance: WidgetAppearance,
     ) : WidgetSnapshot
+}
+
+/**
+ * What the app's own screen shows, as opposed to a widget.
+ *
+ * Carries the forecast curve as well as the presented figures, which the widget path has
+ * no use for — a 1x1 cell cannot draw a chart, and reading the whole series into a widget
+ * snapshot to throw it away would be waste on the draw path.
+ */
+sealed interface HomeSnapshot {
+
+    data object NeedsLocation : HomeSnapshot
+
+    data class Ready(
+        val model: WidgetModel,
+        /** Null when the forecast does not reach today, which is not the same as flat. */
+        val chart: DayChart?,
+        val placeLabel: String,
+        val followingLocation: Boolean,
+        val threshold: Double,
+    ) : HomeSnapshot
 }
 
 /**
@@ -95,8 +117,35 @@ class UvGraph private constructor(private val app: Context) {
     suspend fun snapshot(forceRefresh: Boolean = false): WidgetSnapshot =
         snapshotFor(settings.read(), forceRefresh)
 
-    private suspend fun snapshotFor(config: UvSettings, forceRefresh: Boolean): WidgetSnapshot {
-        val request = resolveRequest(config) ?: return WidgetSnapshot.NeedsLocation(config.appearance)
+    /**
+     * The app screen's view, rebuilt whenever the settings or the stored forecast change.
+     *
+     * Shares every step with the widget path up to the point where they diverge, so the
+     * screen and the widget on the same home screen cannot disagree about the forecast.
+     */
+    fun homeUpdates(): Flow<HomeSnapshot> =
+        combine(settings.flow(), forecastStore.changes()) { config, _ -> config }
+            .map { config -> homeFor(config, forceRefresh = false) }
+
+    suspend fun home(forceRefresh: Boolean = false): HomeSnapshot =
+        homeFor(settings.read(), forceRefresh)
+
+    private suspend fun homeFor(config: UvSettings, forceRefresh: Boolean): HomeSnapshot {
+        resolveRequest(config) ?: return HomeSnapshot.NeedsLocation
+        val state = loadState(config, forceRefresh)
+
+        return HomeSnapshot.Ready(
+            model = presenterFor(config).present(state),
+            chart = (state as? UvState.Loaded)
+                ?.let { DayChart.of(it.forecast, clock.instant(), config.threshold) },
+            placeLabel = config.fixedLocation?.label.orEmpty(),
+            followingLocation = config.followDeviceLocation,
+            threshold = config.threshold,
+        )
+    }
+
+    private suspend fun loadState(config: UvSettings, forceRefresh: Boolean): UvState {
+        val request = requireNotNull(resolveRequest(config)) { "no location to load for" }
 
         val repository = UvRepository(
             chain = SourceChain(
@@ -108,14 +157,21 @@ class UvGraph private constructor(private val app: Context) {
             clock = clock,
         )
 
-        val state = if (forceRefresh) repository.refresh(request) else repository.load(request)
+        return if (forceRefresh) repository.refresh(request) else repository.load(request)
+    }
 
-        val presenter = WidgetPresenter(
-            clock = clock,
-            threshold = config.threshold,
-            primarySource = config.primarySource,
-            timeFormat = if (DateFormat.is24HourFormat(app)) TimeFormat.H24 else TimeFormat.H12,
-        )
+    private fun presenterFor(config: UvSettings) = WidgetPresenter(
+        clock = clock,
+        threshold = config.threshold,
+        primarySource = config.primarySource,
+        timeFormat = if (DateFormat.is24HourFormat(app)) TimeFormat.H24 else TimeFormat.H12,
+    )
+
+    private suspend fun snapshotFor(config: UvSettings, forceRefresh: Boolean): WidgetSnapshot {
+        resolveRequest(config) ?: return WidgetSnapshot.NeedsLocation(config.appearance)
+
+        val state = loadState(config, forceRefresh)
+        val presenter = presenterFor(config)
 
         val nextRefresh = when (state) {
             is UvState.Loaded -> RefreshSchedule.next(state.forecast, clock.instant(), config.threshold)

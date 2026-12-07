@@ -19,17 +19,29 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OpenUV">
 
-        <!--
-          Exported because it serves two roles: the app's own entry point, and the widget
-          configuration activity launched by the launcher on behalf of both providers.
-        -->
+        <!-- The app's own screen, and what the launcher icon opens. -->
         <activity
-            android:name=".config.ConfigActivity"
+            android:name=".home.HomeActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!--
+          Exported for the widget configuration contract: the launcher starts this on behalf
+          of a provider being placed. No longer the launcher entry point — opening the app
+          now shows the forecast, and the settings are reached from there.
+
+          parentActivityName gives Up the same destination Back has, so the settings screen
+          reached from a widget still lands somewhere sensible rather than on the home
+          screen the user came from.
+        -->
+        <activity
+            android:name=".config.ConfigActivity"
+            android:exported="true"
+            android:parentActivityName=".home.HomeActivity">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
