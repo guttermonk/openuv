@@ -437,13 +437,14 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, face: Widge
         // resizable widget can be dragged between the two.
         Headline(model, size = if (roomy) 30 else 26, style = style, stacked = !roomy)
 
-        // Sixteen on four cells, eight on two, with the pair centred either way.
+        // Twenty-four on four cells, eight on two, with the pair centred either way.
         //
         // Measured rather than reasoned about, which is what three earlier attempts at this
-        // were missing. A 4x1 carries about 40dp of padding each side; a tenth of that is
-        // 4dp, and because the block is centred, widening the gap by 8 takes exactly 4 off
-        // each side. One number, and the arithmetic is the whole of it.
-        Spacer(GlanceModifier.width(if (roomy) 16.dp else 8.dp))
+        // were missing. A 4x1 started with about 40dp of padding each side; a tenth of that
+        // is 4dp, and because the block is centred, widening the gap by 8 takes exactly 4
+        // off each side. Twice over leaves roughly 32dp a side. One number, and the
+        // arithmetic is the whole of it.
+        Spacer(GlanceModifier.width(if (roomy) 24.dp else 8.dp))
 
         // No defaultWeight: the column is as wide as its longest line, which is what lets
         // the pair of them be centred. Every line is still capped at one, so a line that
