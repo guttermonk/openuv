@@ -437,15 +437,18 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, face: Widge
         // resizable widget can be dragged between the two.
         Headline(model, size = if (roomy) 30 else 26, style = style, stacked = !roomy)
 
-        // Four cells get a wider gap between the reading and the lines beside it, which
-        // takes its width out of the two outer edges: the block is wider, so centring it
-        // leaves less over on each side.
+        Spacer(GlanceModifier.width(8.dp))
+
+        // Four cells are wider than this face can fill. Its height is one cell, so four
+        // lines cannot be set much larger, and the surplus width has nowhere useful to go
+        // — measured on a 4x1 the text column came to 358px against 787px of widget.
         //
-        // A fixed width rather than weighted spacers. Weights made it worse — a weighted
-        // child changes how the row measures the unweighted ones next to it, so the text
-        // column was squeezed, ellipsised earlier, and ended up narrower than it had been.
-        // The slack grew instead of moving, which is the opposite of the point.
-        Spacer(GlanceModifier.width(if (roomy) 28.dp else 8.dp))
+        // So the surplus goes into the gap rather than the edges. The reading sits at the
+        // left where it starts, the lines sit at the right, and the sides are only the
+        // face's own padding. Splitting it proportionally was tried twice and read as
+        // "stranded in the middle of a lot of nothing" both times; pushed to the two ends
+        // the emptiness is at least between two things rather than around them.
+        if (roomy) Spacer(GlanceModifier.defaultWeight())
 
         // No defaultWeight: the column is as wide as its longest line, which is what lets
         // the pair of them be centred. Every line is still capped at one, so a line that
