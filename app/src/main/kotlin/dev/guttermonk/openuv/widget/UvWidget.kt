@@ -90,8 +90,19 @@ class UvWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun Face(snapshot: WidgetSnapshot) {
+    // The one widget that genuinely can be any of the three, so the one that has to read
+    // its own size. Dragged below two cells of height it draws a one-cell face, and which
+    // of the two depends on how wide it was left.
+    val cell = LocalSize.current
+    val roomy = cell.height.value > 0f && cell.width.value / cell.height.value >= WIDE_ASPECT
+
     UvFace(
         snapshot,
+        face = when {
+            cell.height >= TALL_FROM -> WidgetFace.LARGE
+            roomy -> WidgetFace.WIDE
+            else -> WidgetFace.COMPACT
+        },
         availableDp = LocalSize.current.height.value,
         fontScale = LocalContext.current.resources.configuration.fontScale,
     )
@@ -106,23 +117,17 @@ private fun Face(snapshot: WidgetSnapshot) {
 @Composable
 internal fun UvFace(
     snapshot: WidgetSnapshot,
+    face: WidgetFace,
     availableDp: Float = Float.POSITIVE_INFINITY,
     fontScale: Float = 1f,
 ) {
-    // The face follows the shape on screen, not the provider that placed it. Every one of
-    // these can be dragged across the lines between them — a 4x2 pulled down to one cell,
-    // a 2x1 pulled out to four — and a widget that kept drawing the layout its provider
-    // was named for would be reading settings that describe something else.
-    val cell = LocalSize.current
-    val roomy = cell.height.value > 0f && cell.width.value / cell.height.value >= WIDE_ASPECT
-    val face = when {
-        cell.height >= TALL_FROM -> WidgetFace.LARGE
-        roomy -> WidgetFace.WIDE
-        else -> WidgetFace.COMPACT
-    }
-
+    // Taken from the caller rather than measured. A provider that exists at one size knows
+    // which face it is, and deriving it from the cell instead put the fixed widgets at the
+    // mercy of a ratio — a 2x1 on a launcher with wide cells reads as a 4x1 and starts
+    // drawing a layout nobody asked it for. Only the resizable widget has to guess, and
+    // only because it genuinely can be either.
     val compact = face != WidgetFace.LARGE
-    val stacked = compact && !roomy
+    val stacked = face == WidgetFace.COMPACT
 
     val style = FaceStyle.of(snapshot.appearance, face, availableDp, fontScale, stacked)
 

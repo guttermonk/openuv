@@ -98,12 +98,11 @@
     <string name="config_tab_appearance">Appearance</string>
 
     <string name="config_widget">Widget</string>
-    <string name="config_face_large">Large</string>
-    <string name="config_face_wide">Wide</string>
-    <string name="config_face_compact">Compact</string>
-    <string name="config_face_mini">Minimal</string>
-    <!-- Which placed widgets each of the three settings groups governs. -->
-    <string name="config_face_sizes">Large is the 4&#215;2, Wide the 4&#215;1, Compact the 2&#215;1 and Minimal the 1&#215;1. A widget dragged to a different shape follows the settings for the shape it becomes.</string>
+    <!-- The sizes name themselves; no gloss needed. -->
+    <string name="config_face_large">4&#215;2</string>
+    <string name="config_face_wide">4&#215;1</string>
+    <string name="config_face_compact">2&#215;1</string>
+    <string name="config_face_mini">1&#215;1</string>
 
     <string name="config_background">Background</string>
     <string name="config_background_none">None</string>
