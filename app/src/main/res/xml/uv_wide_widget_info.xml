@@ -2,16 +2,16 @@
 <!--
   Four cells by one: 70 * 4 - 30 = 250dp wide, 70 * 1 - 30 = 40dp tall.
 
-  Horizontal resize only, down to two cells. Extra height would not be used — the face
-  draws a fixed four lines beside the number, and taller would only reopen the gap this
-  shape exists to avoid. Narrower is allowed because the 2x1 is a legitimate destination;
-  wider than four cells is simply more room for the same lines.
+  Horizontal resize only, and no narrower than the four cells it is. It has settings of its
+  own describing a four-cell layout — the average on the window's line rather than its own
+  — so letting it be dragged to two would leave it reading a configuration for a shape it
+  no longer had. Wider is simply more room for the same lines.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_wide_description"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minHeight="40dp"
-    android:minResizeWidth="110dp"
+    android:minResizeWidth="250dp"
     android:minWidth="250dp"
     android:resizeMode="horizontal"
     android:targetCellHeight="1"

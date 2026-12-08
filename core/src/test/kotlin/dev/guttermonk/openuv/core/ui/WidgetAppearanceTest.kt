@@ -554,6 +554,52 @@ class WidgetAppearanceTest {
     }
 
     @Test
+    fun `the wide face is its own, because it diverges in a way settings describe`() {
+        // Merging the average into the window's line changes how many lines there are, and
+        // so what the cap and the drag order mean. One settings group could not say "two
+        // rows" for the 2x1 and "one" for the 4x1 — it would only move the lie.
+        assertEquals(
+            WidgetRows.Row.WINDOW,
+            WidgetFace.WIDE.attached[WidgetRows.Row.AVERAGE],
+        )
+        assertTrue(WidgetFace.COMPACT.attached.isEmpty())
+
+        // Same single cell of height, so the same limit and the same budget.
+        assertEquals(WidgetFace.COMPACT.cap, WidgetFace.WIDE.cap)
+    }
+
+    @Test
+    fun `the cap counts lines, not rows`() {
+        // Otherwise merging two rows onto one line would free a line and still spend a
+        // slot, which would make the merge pointless on the face it was done for.
+        val rows = WidgetRows.NONE
+            .with(WidgetRows.Row.WINDOW, true)
+            .with(WidgetRows.Row.AVERAGE, true)
+
+        assertEquals(2, rows.shown)
+        assertEquals(1, WidgetFace.WIDE.linesUsed(rows), "the pair shares one line")
+        assertEquals(2, WidgetFace.COMPACT.linesUsed(rows), "here they do not")
+    }
+
+    @Test
+    fun `a rider whose host is hidden still takes a line`() {
+        // It is drawn where the host would have been rather than dropped with it, so the
+        // line is spent either way.
+        val averageOnly = WidgetRows.NONE.with(WidgetRows.Row.AVERAGE, true)
+
+        assertEquals(1, WidgetFace.WIDE.linesUsed(averageOnly))
+    }
+
+    @Test
+    fun `the merge buys the wide face a line the compact face spends`() {
+        // The whole point of the split: four cells of width get a row back.
+        assertTrue(
+            WidgetFace.WIDE.linesUsed(WidgetFace.WIDE.defaults) <
+                WidgetFace.COMPACT.linesUsed(WidgetFace.COMPACT.defaults),
+        )
+    }
+
+    @Test
     fun `the faces that draw the average on its own line still move it`() {
         // Only the large face merges the two. On the others the average owns a line, so it
         // has a position and a handle like anything else.

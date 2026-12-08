@@ -47,10 +47,10 @@ import dev.guttermonk.openuv.work.RefreshScheduler
 import java.util.Locale
 
 /**
- * The resizable face: 4x2 down to 2x1.
+ * The resizable widget: 4x2 down to 2x1.
  *
- * Drops to [CompactFace] below two cells of height, where the footer and the peak/average
- * line no longer fit. The 1x1 is a separate provider — see [UvMiniWidget] for why.
+ * Which face it draws is decided from its size rather than from this class — see [UvFace].
+ * The 1x1 is a separate provider; see [UvMiniWidget] for why.
  */
 class UvWidget : GlanceAppWidget() {
 
@@ -90,13 +90,8 @@ class UvWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun Face(snapshot: WidgetSnapshot) {
-    // Dragged below two cells of height this draws CompactFace, so it reads that face's
-    // settings as well: there is one 2x1 configuration, however a widget arrived at 2x1.
-    val compact = LocalSize.current.height < 80.dp
-
     UvFace(
         snapshot,
-        face = if (compact) WidgetFace.COMPACT else WidgetFace.LARGE,
         availableDp = LocalSize.current.height.value,
         fontScale = LocalContext.current.resources.configuration.fontScale,
     )
@@ -111,18 +106,22 @@ private fun Face(snapshot: WidgetSnapshot) {
 @Composable
 internal fun UvFace(
     snapshot: WidgetSnapshot,
-    face: WidgetFace,
     availableDp: Float = Float.POSITIVE_INFINITY,
     fontScale: Float = 1f,
 ) {
-    val compact = face != WidgetFace.LARGE
-
-    // Decided here rather than inside CompactFace, because the fitting has to know it too:
-    // a stacked reading is two lines and a rule, tall enough to be what sets the face's
-    // height, and sizing the face without counting it left the reading unaffected by the
-    // very settings that were moving everything else.
+    // The face follows the shape on screen, not the provider that placed it. Every one of
+    // these can be dragged across the lines between them — a 4x2 pulled down to one cell,
+    // a 2x1 pulled out to four — and a widget that kept drawing the layout its provider
+    // was named for would be reading settings that describe something else.
     val cell = LocalSize.current
     val roomy = cell.height.value > 0f && cell.width.value / cell.height.value >= WIDE_ASPECT
+    val face = when {
+        cell.height >= TALL_FROM -> WidgetFace.LARGE
+        roomy -> WidgetFace.WIDE
+        else -> WidgetFace.COMPACT
+    }
+
+    val compact = face != WidgetFace.LARGE
     val stacked = compact && !roomy
 
     val style = FaceStyle.of(snapshot.appearance, face, availableDp, fontScale, stacked)
@@ -133,7 +132,7 @@ internal fun UvFace(
             is WidgetSnapshot.Ready -> when (val model = snapshot.model) {
                 is WidgetModel.Blank -> BlankFace(model, style)
                 is WidgetModel.Ready ->
-                    if (compact) CompactFace(model, style, roomy) else FullFace(model, style)
+                    if (compact) CompactFace(model, style, face) else FullFace(model, style)
             }
         }
     }
@@ -249,28 +248,33 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Headline(model, size = 56, style = style)
+            // Before the reading, not after it. Anywhere to the right it sat next to the
+            // peak — "7.4 LOW" reading as the band of the peak — and no amount of space
+            // between them fixed the order they were read in. In front, the line reads as
+            // one statement: LOW 0/2.9.
             if (style.rows.band) {
-                // Pushed to the far edge rather than set a few dp away. Beside the pair it
-                // landed immediately after the peak, so "7.4 LOW" read as the band of the
-                // peak rather than of the reading. The width between them was empty
-                // anyway; spending it on separation makes the two read apart and costs
-                // nothing that was being used.
-                Spacer(GlanceModifier.defaultWeight())
                 Text(
-                    // ROOT, not the device locale: UvBand.label is a hardcoded English
-                    // string, and case-mapping one of those under e.g. Turkish rules is
-                    // simply wrong. It is also the locale read lint rightly objects to.
-                    text = model.band.label.uppercase(Locale.ROOT),
+                    // The short form at this size: "VERY HIGH" beside a two-digit pair is
+                    // more than four cells hold, and a band name is not worth truncating.
+                    //
+                    // ROOT, not the device locale: the label is a hardcoded English string
+                    // and case-mapping one of those under e.g. Turkish rules is simply
+                    // wrong. It is also the locale read lint rightly objects to.
+                    text = model.band.short.uppercase(Locale.ROOT),
                     style = TextStyle(
-                        fontSize = style.sp(16),
+                        // The same size as the figures it introduces. At two sizes the
+                        // smaller one reads as a label for the larger; at one they read as
+                        // a sentence.
+                        fontSize = style.sp(HEADLINE_PAIR_SIZE),
                         fontWeight = FontWeight.Medium,
-                        // The band's own colour, as the reading carries: "LOW" names the
-                        // severity, and that palette is what severity is drawn in.
                         color = style.headline(model.band, model.staleness),
                     ),
+                    maxLines = 1,
                 )
+                Spacer(GlanceModifier.width(10.dp))
             }
+
+            Headline(model, size = 56, style = style)
         }
 
         Spacer(GlanceModifier.height(6.dp))
@@ -402,7 +406,10 @@ private fun TodayLine(
  * the most size, and the footer gets the least.
  */
 @Composable
-internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, roomy: Boolean) {
+internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, face: WidgetFace) {
+    // Four cells of width, which is what the wide face is: real times rather than rounded
+    // hours, and tomorrow with its peak.
+    val roomy = face == WidgetFace.WIDE
     val context = LocalContext.current
 
     Row(
@@ -414,12 +421,27 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, roomy: Bool
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Four cells have slack to spare, and centring the pair spent all of it on the
+        // outer edges while the two halves stayed 8dp apart. Weighted spacers split it
+        // 40/20/40 instead — two parts each side, one between — so the reading and the
+        // lines beside it are told apart by the gap rather than only by their alignment.
+        //
+        // Two cells have no slack worth dividing, so they stay centred as a block.
+        if (roomy) {
+            Spacer(GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.defaultWeight())
+        }
+
         // Two cells wide has no room for "2/7.4" beside four lines of text; four cells
         // has plenty. Decided from the width this widget actually got rather than from
         // which provider placed it, because the 4x1 and the 2x1 are the same face and the
         // resizable widget can be dragged between the two.
         Headline(model, size = if (roomy) 30 else 26, style = style, stacked = !roomy)
+
+        // A floor under the gap, so the two never touch when the lines are long enough to
+        // collapse the weighted spacers.
         Spacer(GlanceModifier.width(8.dp))
+        if (roomy) Spacer(GlanceModifier.defaultWeight())
 
         // No defaultWeight: the column is as wide as its longest line, which is what lets
         // the pair of them be centred. Every line is still capped at one, so a line that
@@ -479,7 +501,16 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, roomy: Bool
                             model.todaySafe -> context.getString(R.string.no_window)
                             endedAt != null -> context.getString(R.string.window_ended, endedAt)
                             todayWindow == null -> context.getString(R.string.no_forecast)
-                            roomy -> "${todayWindow.start} → ${todayWindow.end}"
+                            roomy -> buildString {
+                                append("${todayWindow.start} → ${todayWindow.end}")
+                                // The average rides this line here rather than taking one
+                                // of its own, which is what four cells of width buy.
+                                if (WidgetRows.Row.AVERAGE in face.attached &&
+                                    style.rows.average
+                                ) {
+                                    model.todayAverage?.let { append(" · avg $it") }
+                                }
+                            }
                             else -> todayWindow.rounded
                         },
                         style = TextStyle(
@@ -492,15 +523,19 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, roomy: Bool
                         maxLines = 1,
                     )
 
-                    WidgetRows.Row.AVERAGE -> model.todayAverage?.let { average ->
-                        Text(
-                            text = "avg $average",
-                            style = TextStyle(
-                                fontSize = style.sp(11),
-                                color = style.secondaryText,
-                            ),
-                            maxLines = 1,
-                        )
+                    // Only reached where the average has a line of its own. On the wide
+                    // face it rides the window's line and is drawn there instead.
+                    WidgetRows.Row.AVERAGE -> if (WidgetRows.Row.AVERAGE !in face.attached) {
+                        model.todayAverage?.let { average ->
+                            Text(
+                                text = "avg $average",
+                                style = TextStyle(
+                                    fontSize = style.sp(11),
+                                    color = style.secondaryText,
+                                ),
+                                maxLines = 1,
+                            )
+                        }
                     }
 
                     // Tomorrow keeps its peak only where there is width for all three
@@ -547,6 +582,13 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, roomy: Bool
                     WidgetRows.Row.NUMBER -> Unit
                 }
             }
+        }
+
+        // The other two parts of the 40/20/40. Equal spacers because Glance's weight takes
+        // no value: the ratio is expressed by how many of them sit where.
+        if (roomy) {
+            Spacer(GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.defaultWeight())
         }
     }
 }
@@ -655,6 +697,9 @@ internal fun Headline(
  */
 private const val WIDE_ASPECT = 2.8f
 
+/** Two cells of height or more: the point at which the large face has room to draw. */
+private val TALL_FROM = 80.dp
+
 /**
  * The size both headline figures are drawn at, as a share of the reading's own.
  *
@@ -663,6 +708,12 @@ private const val WIDE_ASPECT = 2.8f
  * the peak's or the peak swelling to the number's.
  */
 private const val PAIR_SIZE_RATIO = 0.78
+
+/**
+ * The size the large face draws its headline figures at: its 56 taken through the pairing
+ * ratio. Named because the band name in front of them has to match it.
+ */
+private const val HEADLINE_PAIR_SIZE = (56 * PAIR_SIZE_RATIO).toInt()
 
 /** Rule width as a share of the reading's point size — just wider than the digits. */
 private const val STACKED_RULE_RATIO = 0.9f

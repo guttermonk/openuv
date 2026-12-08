@@ -230,6 +230,32 @@ enum class WidgetFace(
     LARGE("large", ALL_OPTIONAL, null, WidgetRows()),
 
     /**
+     * 4x1. The compact layout with four cells of width instead of two.
+     *
+     * Its own face rather than a wider 2x1, because it diverges in a way settings have to
+     * describe: it puts the average on the window's line, as the 4x2 does, which changes
+     * how many lines there are and so what the cap and the drag order mean. Divergences
+     * that only change what a line *says* — real times instead of rounded hours — stay
+     * derived from the width, since nothing in the settings describes those.
+     *
+     * Same single cell of height as the 2x1, so the same budget and the same four-line
+     * limit. Merging the average into the window line spends one fewer of them.
+     */
+    WIDE(
+        "wide",
+        ALL_OPTIONAL,
+        4,
+        WidgetRows(
+            band = true,
+            advice = false,
+            window = true,
+            average = true,
+            tomorrow = false,
+            footer = true,
+        ),
+    ),
+
+    /**
      * 2x1. Four lines beside the number, which is what it has always drawn — so the cap
      * costs nobody a row and only opens up substitution: advice in place of the band, say.
      */
@@ -287,10 +313,25 @@ enum class WidgetFace(
      */
     val attached: Map<WidgetRows.Row, WidgetRows.Row>
         get() = when (this) {
-            LARGE -> mapOf(WidgetRows.Row.AVERAGE to WidgetRows.Row.WINDOW)
+            LARGE, WIDE -> mapOf(WidgetRows.Row.AVERAGE to WidgetRows.Row.WINDOW)
             // Both draw the average on a line of its own, so it moves on its own.
             COMPACT, MINI -> emptyMap()
         }
+
+    /**
+     * How many lines a row set actually occupies here.
+     *
+     * Not the same as how many rows are on: a row drawn on another's line costs nothing
+     * while that other row is shown. The cap counts these rather than rows, or merging two
+     * rows onto one line would free a line and still spend a slot — which would make the
+     * merge pointless on the one face it was done for.
+     *
+     * A rider whose host is hidden does take a line: it is drawn where the host would have
+     * been rather than dropped with it.
+     */
+    fun linesUsed(rows: WidgetRows): Int =
+        movable(rows).count(rows::shows) +
+            attached.count { (rider, host) -> rows.shows(rider) && !rows.shows(host) }
 
     /** The rows a user can actually reorder here: everything that owns its own line. */
     fun movable(rows: WidgetRows): List<WidgetRows.Row> =
@@ -309,7 +350,7 @@ enum class WidgetFace(
         cap == null -> true
         // Already on: it can always be turned off and back on again.
         rows.shows(row) -> true
-        else -> normalize(rows).shown < cap
+        else -> linesUsed(normalize(rows)) < cap
     }
 
     /**
@@ -327,7 +368,7 @@ enum class WidgetFace(
 
         if (cap != null) {
             for (row in SHED_ORDER) {
-                if (result.shown <= cap) break
+                if (linesUsed(result) <= cap) break
                 result = result.with(row, false)
             }
         }
@@ -412,6 +453,7 @@ data class FaceSettings(
  */
 data class WidgetAppearance(
     val large: FaceSettings = FaceSettings.defaults(WidgetFace.LARGE),
+    val wide: FaceSettings = FaceSettings.defaults(WidgetFace.WIDE),
     val compact: FaceSettings = FaceSettings.defaults(WidgetFace.COMPACT),
     val mini: FaceSettings = FaceSettings.defaults(WidgetFace.MINI),
     val background: WidgetBackground = WidgetBackground.FOLLOW_APP,
@@ -454,6 +496,7 @@ data class WidgetAppearance(
 ) {
     fun settings(face: WidgetFace): FaceSettings = when (face) {
         WidgetFace.LARGE -> large
+        WidgetFace.WIDE -> wide
         WidgetFace.COMPACT -> compact
         WidgetFace.MINI -> mini
     }
@@ -476,6 +519,7 @@ data class WidgetAppearance(
         val updated = transform(settings(face)).let { it.copy(rows = face.normalize(it.rows)) }
         return when (face) {
             WidgetFace.LARGE -> copy(large = updated)
+            WidgetFace.WIDE -> copy(wide = updated)
             WidgetFace.COMPACT -> copy(compact = updated)
             WidgetFace.MINI -> copy(mini = updated)
         }

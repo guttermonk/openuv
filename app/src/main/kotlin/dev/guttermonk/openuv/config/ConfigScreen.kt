@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -396,7 +397,12 @@ private fun WidgetsTab(
     val cap = face.cap
 
     Section(stringResource(R.string.config_widget))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Scrollable: four chips do not fit a narrow phone, and a chip row that silently
+    // clips its last entry hides a whole widget's settings.
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         WidgetFace.entries.forEachIndexed { index, entry ->
             FilterChip(
                 selected = index == faceIndex,
@@ -415,7 +421,9 @@ private fun WidgetsTab(
         } else {
             // The count is in the heading rather than beside the switches: it is a property
             // of the set, and it has to stay visible once the switches below are disabled.
-            stringResource(R.string.config_show_capped, rows.shown, cap)
+            // Lines rather than rows: a row drawn on another's line costs no line, and
+            // counting it would make merging the two pointless.
+            stringResource(R.string.config_show_capped, face.linesUsed(rows), cap)
         },
     )
 
@@ -534,6 +542,7 @@ private const val SCALE_EPSILON = 0.01f
 
 private fun faceLabel(face: WidgetFace): Int = when (face) {
     WidgetFace.LARGE -> R.string.config_face_large
+    WidgetFace.WIDE -> R.string.config_face_wide
     WidgetFace.COMPACT -> R.string.config_face_compact
     WidgetFace.MINI -> R.string.config_face_mini
 }

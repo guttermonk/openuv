@@ -119,6 +119,17 @@ class SettingsStore(private val context: Context) {
      * here, and a missing key is the thing actually being handled.
      */
     private fun decodeFace(prefs: Preferences, face: WidgetFace): FaceSettings {
+        // The 4x1 arrived after the 2x1 it was split from, so an install that predates it
+        // seeds from that rather than from the defaults: whoever had a 4x1 was configuring
+        // it through the compact settings until now, and should keep what they chose.
+        if (face == WidgetFace.WIDE && WidgetRows.Row.OPTIONAL.none {
+                prefs[rowKey(face, it)] != null
+            }
+        ) {
+            val inherited = decodeFace(prefs, WidgetFace.COMPACT)
+            return inherited.copy(rows = face.normalize(inherited.rows))
+        }
+
         val own = WidgetRows.Row.OPTIONAL.associateWith { prefs[rowKey(face, it)] }
 
         // 0.8.x stored one row for both figures, per face. It carries into the average

@@ -74,7 +74,9 @@ object FaceGeometry {
 
     private fun lines(face: WidgetFace): Map<WidgetRows.Row, Float> = when (face) {
         WidgetFace.LARGE -> FULL_LINES
-        WidgetFace.COMPACT -> COMPACT_LINES
+        // Same lines as the 2x1; the difference is that the average rides the window
+        // rather than taking a line, which [WidgetRows.contentDp] sees through the rows.
+        WidgetFace.COMPACT, WidgetFace.WIDE -> COMPACT_LINES
         WidgetFace.MINI -> MINI_LINES
     }
 
@@ -87,7 +89,7 @@ object FaceGeometry {
      */
     fun containerPaddingDp(face: WidgetFace, factor: Float = 1f): Float = factor * when (face) {
         WidgetFace.LARGE -> 12f
-        WidgetFace.COMPACT -> 8f
+        WidgetFace.COMPACT, WidgetFace.WIDE -> 8f
         WidgetFace.MINI -> 3f
     }
 
@@ -99,7 +101,7 @@ object FaceGeometry {
      */
     private fun fixedSpacingDp(face: WidgetFace): Float = when (face) {
         WidgetFace.LARGE -> 6f
-        WidgetFace.COMPACT, WidgetFace.MINI -> 0f
+        WidgetFace.COMPACT, WidgetFace.WIDE, WidgetFace.MINI -> 0f
     }
 
     /**
@@ -115,7 +117,8 @@ object FaceGeometry {
      * where it was.
      */
     private fun besideDp(face: WidgetFace, shape: HeadlineShape): Float = when (face) {
-        WidgetFace.COMPACT -> if (shape == HeadlineShape.STACKED) 52f else 30f
+        WidgetFace.COMPACT, WidgetFace.WIDE ->
+            if (shape == HeadlineShape.STACKED) 52f else 30f
         WidgetFace.LARGE, WidgetFace.MINI -> 0f
     }
 
@@ -134,7 +137,7 @@ object FaceGeometry {
      */
     private fun headlineDp(face: WidgetFace, shape: HeadlineShape): Float = when (face) {
         WidgetFace.LARGE -> if (shape == HeadlineShape.SOLO) 68f else 54f
-        WidgetFace.COMPACT, WidgetFace.MINI -> 0f
+        WidgetFace.COMPACT, WidgetFace.WIDE, WidgetFace.MINI -> 0f
     }
 
     /**
@@ -204,6 +207,8 @@ object FaceGeometry {
     val budgetDp: Map<WidgetFace, Float> = mapOf(
         WidgetFace.MINI to 90.0f,
         WidgetFace.COMPACT to 83.6f,
+        // One cell tall, like the 2x1, so the same measurement describes it.
+        WidgetFace.WIDE to 83.6f,
         WidgetFace.LARGE to 191.4f,
     )
 

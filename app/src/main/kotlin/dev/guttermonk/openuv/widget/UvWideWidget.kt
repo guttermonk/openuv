@@ -45,7 +45,6 @@ class UvWideWidget : GlanceAppWidget() {
             val snapshot by snapshots.collectAsState(initial = initial)
             UvFace(
                 snapshot,
-                face = WidgetFace.COMPACT,
                 availableDp = LocalSize.current.height.value,
                 fontScale = LocalContext.current.resources.configuration.fontScale,
             )

@@ -207,14 +207,21 @@ Settings are reached from the top bar.
 | | Cells | Face | Rows | Shows by default |
 | --- | --- | --- | --- | --- |
 | **UV index** | 4×2, resizable to 2×1 | Large | all six | Number, band, protection advice, `8:34 → 17:58`, peak and average, tomorrow, and a footer naming the source and its age |
-| **UV index (wide)** | 4×1, resizable to 2×1 | Compact | pick 4 of 6 | Number, band, `8:34 → 17:58`, peak and average, footer |
-| **UV index (compact)** | 2×1, resizable | Compact | pick 4 of 6 | as above |
+| **UV index (wide)** | 4×1, fixed width | Wide | pick 4 lines | Number, band, `8:34 → 17:58 · avg 0.9`, footer |
+| **UV index (compact)** | 2×1, resizable | Compact | pick 4 lines | Number, band, `8am–6pm`, average, footer |
 | **UV index (minimal)** | 1×1, fixed | Minimal | pick 2 of 3 | Number, `8–18`, `9.4 ⌀6.9` |
 
-The 4×1 and the 2×1 share one configuration because rows and text size are bounded by
-**height**, and the two are the same single cell tall — the same four lines, the same budget,
-the same cap. The extra width only stops those lines running out of room, which needs no
-setting of its own.
+The 4×1 and the 2×1 are the same single cell tall, so they share a budget and a four-line
+limit — but they are **separate configurations**, because the 4×1 draws the average on the
+window's line and that changes how many lines there are, which is exactly what the limit and
+the drag order describe. One settings group could not honestly say "two rows" for one and
+"one" for the other.
+
+Divergences that change only what a line *says* — real times instead of rounded hours,
+tomorrow with its peak — stay derived from the measured width, since nothing in the settings
+describes those. And the face a widget draws follows **its shape on screen**, not the provider
+that placed it: all of them can be dragged across the lines between shapes, and one that kept
+drawing the layout its provider was named for would be reading settings for something else.
 
 Rows are configured **per widget**, because a single shared list could only ever be honoured
 by the largest — a global switch reading "Protection advice: on" while the 1×1 quietly
