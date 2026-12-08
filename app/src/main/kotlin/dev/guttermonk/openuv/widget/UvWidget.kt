@@ -114,15 +114,25 @@ internal fun UvFace(
     availableDp: Float = Float.POSITIVE_INFINITY,
     fontScale: Float = 1f,
 ) {
-    val style = FaceStyle.of(snapshot.appearance, face, availableDp, fontScale)
     val compact = face != WidgetFace.LARGE
+
+    // Decided here rather than inside CompactFace, because the fitting has to know it too:
+    // a stacked reading is two lines and a rule, tall enough to be what sets the face's
+    // height, and sizing the face without counting it left the reading unaffected by the
+    // very settings that were moving everything else.
+    val cell = LocalSize.current
+    val roomy = cell.height.value > 0f && cell.width.value / cell.height.value >= WIDE_ASPECT
+    val stacked = compact && !roomy
+
+    val style = FaceStyle.of(snapshot.appearance, face, availableDp, fontScale, stacked)
 
     WidgetSurface(style, snapshot, contentPadding = style.contentPadding) {
         when (snapshot) {
             is WidgetSnapshot.NeedsLocation -> SetupFace(style)
             is WidgetSnapshot.Ready -> when (val model = snapshot.model) {
                 is WidgetModel.Blank -> BlankFace(model, style)
-                is WidgetModel.Ready -> if (compact) CompactFace(model, style) else FullFace(model, style)
+                is WidgetModel.Ready ->
+                    if (compact) CompactFace(model, style, roomy) else FullFace(model, style)
             }
         }
     }
@@ -379,7 +389,7 @@ private fun TodayLine(
  * the most size, and the footer gets the least.
  */
 @Composable
-internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
+internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, roomy: Boolean) {
     val context = LocalContext.current
 
     Row(
@@ -395,10 +405,6 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
         // has plenty. Decided from the width this widget actually got rather than from
         // which provider placed it, because the 4x1 and the 2x1 are the same face and the
         // resizable widget can be dragged between the two.
-        // Four cells beside one, or two? Measured as a shape, not a width — see WIDE_ASPECT.
-        val cell = LocalSize.current
-        val roomy = cell.height.value > 0f && cell.width.value / cell.height.value >= WIDE_ASPECT
-
         Headline(model, size = if (roomy) 30 else 26, style = style, stacked = !roomy)
         Spacer(GlanceModifier.width(8.dp))
 

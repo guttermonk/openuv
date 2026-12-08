@@ -318,6 +318,61 @@ class FaceGeometryTest {
     }
 
     @Test
+    fun `a stacked reading counts towards the compact face's height`() {
+        // The bug: the reading sits beside the rows there, so it was modelled as costing
+        // nothing — true while it was a single figure shorter than any row set worth
+        // drawing, and false once it became two lines and a rule. With few rows on, the
+        // face was sized from a column the reading was already taller than, and the
+        // padding and margin settings moved everything except the reading.
+        val sparse = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
+
+        val flat = FaceGeometry.contentDp(WidgetFace.COMPACT, sparse, stacked = false)
+        val tall = FaceGeometry.contentDp(WidgetFace.COMPACT, sparse, stacked = true)
+
+        assertTrue(tall > flat, "stacked $tall should exceed inline $flat")
+    }
+
+    @Test
+    fun `a stacked reading still responds to padding`() {
+        // What was actually reported. Loosening the padding has to cost the reading type
+        // even when the reading, not the rows, is the tallest thing on the face.
+        val sparse = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
+
+        val tight = FaceGeometry.drawnScale(
+            face = WidgetFace.COMPACT,
+            rows = sparse,
+            requested = WidgetAppearance.MAX_TEXT_SCALE,
+            paddingFactor = WidgetPadding.NONE.factor,
+            stacked = true,
+        )
+        val roomy = FaceGeometry.drawnScale(
+            face = WidgetFace.COMPACT,
+            rows = sparse,
+            requested = WidgetAppearance.MAX_TEXT_SCALE,
+            paddingFactor = WidgetPadding.ROOMY.factor,
+            stacked = true,
+        )
+
+        assertTrue(tight > roomy, "padding should cost type: $tight then $roomy")
+    }
+
+    @Test
+    fun `counting the reading did not move any face's defaults`() {
+        // It is the taller of the two columns, not their sum, so a default row set that
+        // already outgrows the reading is unaffected — which is what keeps three measured
+        // calibrations describing the faces they were measured against.
+        assertEquals(
+            FaceGeometry.contentDp(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults),
+            FaceGeometry.contentDp(
+                WidgetFace.COMPACT,
+                WidgetFace.COMPACT.defaults,
+                stacked = true,
+            ),
+        )
+        assertEquals(76f, FaceGeometry.contentDp(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults))
+    }
+
+    @Test
     fun `a budget describes the cell, not the content put in it`() {
         // The two were coupled: budgetDp was computed from contentDp, so making a line
         // taller grew the budget in step and the face went on permitting the scale it had

@@ -78,6 +78,7 @@ internal data class FaceStyle(
             face: WidgetFace,
             fontScale: Float,
             availableDp: Float = Float.POSITIVE_INFINITY,
+            stacked: Boolean = false,
         ): Float = FaceGeometry.drawnScale(
             face = face,
             rows = appearance.rowsFor(face),
@@ -88,6 +89,7 @@ internal data class FaceStyle(
             // widget will draw at rather than the one it would draw at with no margin.
             verticalPaddingDp = appearance.verticalPadding,
             paddingFactor = appearance.paddingFor(face).factor,
+            stacked = stacked,
         )
 
         /**
@@ -117,6 +119,8 @@ internal data class FaceStyle(
             face: WidgetFace,
             availableDp: Float = Float.POSITIVE_INFINITY,
             fontScale: Float = 1f,
+            /** Whether this face will draw its reading stacked over the peak. */
+            stacked: Boolean = false,
         ): FaceStyle {
             val alpha = appearance.effectiveOpacity
             val rows = appearance.rowsFor(face)
@@ -135,6 +139,7 @@ internal data class FaceStyle(
                 availableDp = availableDp,
                 verticalPaddingDp = appearance.verticalPadding,
                 paddingFactor = appearance.paddingFor(face).factor,
+                stacked = stacked,
             )
             val scale = layout.scale
 

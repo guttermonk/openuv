@@ -47,7 +47,10 @@ object FaceGeometry {
         WidgetRows.Row.FOOTER to 18f,
     )
 
-    /** The number sits beside these rather than above them, so it costs no height. */
+    /**
+     * The number sits beside these rather than above them, so it is not among them. Its
+     * height is not nothing, though — see [besideDp].
+     */
     private val COMPACT_LINES = mapOf(
         WidgetRows.Row.BAND to 14f,
         WidgetRows.Row.ADVICE to 14f,
@@ -88,6 +91,23 @@ object FaceGeometry {
     }
 
     /**
+     * What the reading occupies on a face that draws it *beside* the rows.
+     *
+     * Only the compact face does. Its height is therefore the taller of two columns rather
+     * than the sum of everything, which went unmodelled while the reading was a single
+     * figure shorter than any row set worth drawing — a zero that was right by accident.
+     *
+     * Stacked into a fraction it is two lines and a rule, and it outgrows a short row set
+     * easily. Left at zero, the fitting sized the face from rows the reading was already
+     * taller than, so the margin and padding settings moved the rows and left the reading
+     * where it was.
+     */
+    private fun besideDp(face: WidgetFace, stacked: Boolean): Float = when (face) {
+        WidgetFace.COMPACT -> if (stacked) 52f else 30f
+        WidgetFace.LARGE, WidgetFace.MINI -> 0f
+    }
+
+    /**
      * What a face's visible rows occupy at 100%, in dp.
      *
      * @param fontScale the device's own text-size setting. `sp` is multiplied by it before
@@ -102,8 +122,11 @@ object FaceGeometry {
         rows: WidgetRows,
         fontScale: Float = 1f,
         paddingFactor: Float = 1f,
+        stacked: Boolean = false,
     ): Float = (
-        rows.contentDp(lines(face)) +
+        // The taller of the two columns, not their sum: on the compact face the reading
+        // sits beside the rows. Everywhere else [besideDp] is zero and this is the rows.
+        maxOf(rows.contentDp(lines(face)), besideDp(face, stacked)) +
             2 * containerPaddingDp(face, paddingFactor) +
             fixedSpacingDp(face)
         ) * fontScale
@@ -171,6 +194,7 @@ object FaceGeometry {
         availableDp: Float = Float.POSITIVE_INFINITY,
         verticalPaddingDp: Float = 0f,
         paddingFactor: Float = 1f,
+        stacked: Boolean = false,
     ): Float = layout(
         face = face,
         rows = rows,
@@ -179,6 +203,7 @@ object FaceGeometry {
         availableDp = availableDp,
         verticalPaddingDp = verticalPaddingDp,
         paddingFactor = paddingFactor,
+        stacked = stacked,
     ).scale
 
     /**
@@ -205,9 +230,10 @@ object FaceGeometry {
         availableDp: Float = Float.POSITIVE_INFINITY,
         verticalPaddingDp: Float = 0f,
         paddingFactor: Float = 1f,
+        stacked: Boolean = false,
     ): FaceLayout {
         val cell = minOf(budgetDp.getValue(face), availableDp)
-        val atUnitScale = contentDp(face, rows, fontScale, paddingFactor)
+        val atUnitScale = contentDp(face, rows, fontScale, paddingFactor, stacked)
 
         val scale = WidgetAppearance.fitScale(
             requested = requested,
