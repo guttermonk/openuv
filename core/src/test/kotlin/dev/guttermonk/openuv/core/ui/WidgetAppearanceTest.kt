@@ -366,7 +366,6 @@ class WidgetAppearanceTest {
         assertEquals("band", WidgetRows.Row.BAND.slug)
         assertEquals("advice", WidgetRows.Row.ADVICE.slug)
         assertEquals("window", WidgetRows.Row.WINDOW.slug)
-        assertEquals("peak", WidgetRows.Row.PEAK.slug)
         assertEquals("average", WidgetRows.Row.AVERAGE.slug)
         assertEquals("tomorrow", WidgetRows.Row.TOMORROW.slug)
         assertEquals("footer", WidgetRows.Row.FOOTER.slug)
@@ -444,12 +443,7 @@ class WidgetAppearanceTest {
 
         // And the subset itself really did reorder.
         assertEquals(
-            listOf(
-                WidgetRows.Row.WINDOW,
-                WidgetRows.Row.PEAK,
-                WidgetRows.Row.BAND,
-                WidgetRows.Row.AVERAGE,
-            ),
+            listOf(WidgetRows.Row.WINDOW, WidgetRows.Row.AVERAGE, WidgetRows.Row.BAND),
             moved.ordered().filter { it in subset },
         )
     }
@@ -486,39 +480,26 @@ class WidgetAppearanceTest {
     }
 
     @Test
-    fun `peak and average are separate choices`() {
-        // They were one row, which meant wanting the average without the peak — now that
-        // the peak sits beside the reading — could not be asked for.
-        val averageOnly = WidgetRows.NONE.with(WidgetRows.Row.AVERAGE, true)
-
-        assertTrue(averageOnly.shows(WidgetRows.Row.AVERAGE))
-        assertTrue(!averageOnly.shows(WidgetRows.Row.PEAK))
-        assertEquals(1, averageOnly.shown)
-    }
-
-    @Test
-    fun `no face shows the peak twice by default`() {
-        // The headline carries it, so a row repeating it would spend a line of a capped
-        // face saying the same thing twice.
-        val defaults = WidgetAppearance()
+    fun `the peak has exactly one place to appear`() {
+        // It was briefly both a row and a headline figure, which is one number in two
+        // settings — redundant by construction, and two switches for one figure read as
+        // though they did different things.
+        assertTrue(WidgetRows.Row.entries.none { it.slug == "peak" })
 
         WidgetFace.entries.forEach { face ->
-            assertTrue(defaults.headlinePeakOn(face), "$face should lead with the peak")
             assertTrue(
-                !defaults.rowsFor(face).shows(WidgetRows.Row.PEAK),
-                "$face draws the peak twice",
+                WidgetRows.Row.OPTIONAL.none { it.slug == "peak" },
+                "$face still offers a peak row",
             )
         }
     }
 
     @Test
-    fun `the peak row is still offered, for anyone who turns the headline one off`() {
+    fun `every face leads with the peak by default`() {
+        val defaults = WidgetAppearance()
+
         WidgetFace.entries.forEach { face ->
-            assertTrue(
-                WidgetRows.Row.PEAK in face.optional,
-                "$face cannot show the peak as a row at all",
-            )
-            assertTrue(face.canEnable(WidgetRows.NONE, WidgetRows.Row.PEAK), "$face")
+            assertTrue(defaults.headlinePeakOn(face), "$face should lead with the peak")
         }
     }
 

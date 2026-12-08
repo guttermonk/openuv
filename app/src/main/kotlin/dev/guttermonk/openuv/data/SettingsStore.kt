@@ -130,7 +130,6 @@ class SettingsStore(private val context: Context) {
             own.entries.fold(face.defaults) { rows, (row, stored) ->
                 val fallback = when (row) {
                     WidgetRows.Row.AVERAGE -> wasBoth ?: face.defaults.shows(row)
-                    WidgetRows.Row.PEAK -> false
                     else -> face.defaults.shows(row)
                 }
                 rows.with(row, stored ?: fallback)
@@ -180,11 +179,8 @@ class SettingsStore(private val context: Context) {
         band = prefs[LEGACY_ROW_BAND] ?: true,
         advice = prefs[LEGACY_ROW_ADVICE] ?: true,
         window = prefs[LEGACY_ROW_WINDOW] ?: true,
-        // 0.8.x had one row for both figures. It maps to the average alone, because the
-        // peak now sits beside the reading: carrying it into the row as well would spend
-        // a line of a 2x1 saying the same thing twice, and on the capped faces that line
-        // would have pushed something else off.
-        peak = false,
+        // 0.8.x had one row for both figures. It maps to the average alone: the peak now
+        // sits beside the reading and has no row of its own to carry.
         average = prefs[LEGACY_ROW_PEAK_AVERAGE] ?: true,
         tomorrow = prefs[LEGACY_ROW_TOMORROW] ?: true,
         footer = prefs[LEGACY_ROW_FOOTER] ?: true,

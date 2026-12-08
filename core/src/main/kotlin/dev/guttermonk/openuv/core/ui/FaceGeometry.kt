@@ -25,7 +25,6 @@ object FaceGeometry {
         WidgetRows.Row.NUMBER to 36f,
         WidgetRows.Row.BAND to 14f,
         WidgetRows.Row.WINDOW to 18f,
-        WidgetRows.Row.PEAK to 15f,
         WidgetRows.Row.AVERAGE to 15f,
     )
 
@@ -43,7 +42,9 @@ object FaceGeometry {
         WidgetRows.Row.ADVICE to 19f,
         WidgetRows.Row.WINDOW to 22f,
         WidgetRows.Row.TOMORROW to 19f,
-        WidgetRows.Row.FOOTER to 16f,
+        // Raised with the footer's own type, which went from 10sp to 12: nothing on this
+        // face should be smaller than the advice line, and this was the one thing that was.
+        WidgetRows.Row.FOOTER to 18f,
     )
 
     /** The number sits beside these rather than above them, so it costs no height. */
@@ -51,7 +52,6 @@ object FaceGeometry {
         WidgetRows.Row.BAND to 14f,
         WidgetRows.Row.ADVICE to 14f,
         WidgetRows.Row.WINDOW to 19f,
-        WidgetRows.Row.PEAK to 14f,
         WidgetRows.Row.AVERAGE to 14f,
         WidgetRows.Row.TOMORROW to 14f,
         WidgetRows.Row.FOOTER to 13f,
@@ -129,11 +129,26 @@ object FaceGeometry {
      * about the face. Its footer clipped above 110% just as the others did. A launcher
      * reports a cell size larger than what is actually drawable inside it, so trusting that
      * figure alone was never going to hold for any face.
+     *
+     * Written as literals rather than computed from [contentDp], which is the point. A
+     * budget is a property of the cell the launcher hands out; the content is what has to
+     * fit inside it. Deriving one from the other coupled them, so making a line taller
+     * grew the budget in step and the face went on permitting the same scale it did when
+     * its content was shorter — over-permitting by exactly the amount that was added.
+     *
+     * Each is the content its face needed at the moment it was measured, times the scale
+     * at which it was seen to overflow:
+     *
+     *   MINI     75.0 x 1.2
+     *   COMPACT  76.0 x 1.1
+     *   LARGE   174.0 x 1.1
+     *
+     * They are only to be changed by measuring again on a screen.
      */
     val budgetDp: Map<WidgetFace, Float> = mapOf(
-        WidgetFace.MINI to contentDp(WidgetFace.MINI, WidgetFace.MINI.defaults) * 1.2f,
-        WidgetFace.COMPACT to contentDp(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults) * 1.1f,
-        WidgetFace.LARGE to contentDp(WidgetFace.LARGE, WidgetFace.LARGE.defaults) * 1.1f,
+        WidgetFace.MINI to 90.0f,
+        WidgetFace.COMPACT to 83.6f,
+        WidgetFace.LARGE to 191.4f,
     )
 
     /**

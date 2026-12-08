@@ -203,9 +203,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
     // Today's line carries the window times and the figures together, so whichever of the
     // two the user put first decides where the pair sits and the other folds into it.
     val todayAnchor = visible.firstOrNull {
-        it == WidgetRows.Row.WINDOW ||
-            it == WidgetRows.Row.PEAK ||
-            it == WidgetRows.Row.AVERAGE
+        it == WidgetRows.Row.WINDOW || it == WidgetRows.Row.AVERAGE
     }
 
     // Band is excluded: it sits beside the number rather than taking a line, which is
@@ -214,8 +212,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
     val blocks = visible.filter { row ->
         when (row) {
             WidgetRows.Row.BAND, WidgetRows.Row.NUMBER -> false
-            WidgetRows.Row.WINDOW, WidgetRows.Row.PEAK, WidgetRows.Row.AVERAGE ->
-                row == todayAnchor
+            WidgetRows.Row.WINDOW, WidgetRows.Row.AVERAGE -> row == todayAnchor
             else -> true
         }
     }
@@ -294,13 +291,18 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
                                 append("${tomorrow.start} → ${tomorrow.end} · peak ${tomorrow.peak}")
                         }
                     },
-                    style = TextStyle(fontSize = style.sp(12), color = style.muted),
+                    // Secondary rather than muted. It was the dimmest tone on the face at
+                    // the same size as the advice above it, which read as smaller — the
+                    // eye takes low contrast for small type.
+                    style = TextStyle(fontSize = style.sp(12), color = style.secondaryText),
                 )
 
+                // Twelve, not ten. Nothing on this face should be smaller than the advice
+                // line, and the footer was the one thing that was.
                 WidgetRows.Row.FOOTER -> Text(
                     text = model.footer,
                     style = TextStyle(
-                        fontSize = style.sp(10),
+                        fontSize = style.sp(12),
                         color = footerColor(model, style),
                     ),
                 )
@@ -348,12 +350,6 @@ private fun TodayLine(
                     }
                 }
 
-                WidgetRows.Row.PEAK -> model.todayPeak?.let {
-                    if (isNotEmpty()) append(" · ")
-                    append("peak ")
-                    append(it)
-                }
-
                 WidgetRows.Row.AVERAGE -> model.todayAverage?.let {
                     if (isNotEmpty()) append(" · ")
                     append("avg ")
@@ -399,9 +395,11 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
         // has plenty. Decided from the width this widget actually got rather than from
         // which provider placed it, because the 4x1 and the 2x1 are the same face and the
         // resizable widget can be dragged between the two.
-        val narrow = LocalSize.current.width < STACKED_HEADLINE_BELOW
+        // Four cells beside one, or two? Measured as a shape, not a width — see WIDE_ASPECT.
+        val cell = LocalSize.current
+        val roomy = cell.height.value > 0f && cell.width.value / cell.height.value >= WIDE_ASPECT
 
-        Headline(model, size = if (narrow) 26 else 30, style = style, stacked = narrow)
+        Headline(model, size = if (roomy) 30 else 26, style = style, stacked = !roomy)
         Spacer(GlanceModifier.width(8.dp))
 
         // No defaultWeight: the column is as wide as its longest line, which is what lets
@@ -444,16 +442,22 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                     // Today only. At this size a day label would cost a line, and an
                     // unlabelled tomorrow reads as today — the mistake worth designing out.
                     //
-                    // Hour-rounded, like the 1x1, because "8:34am → 5:58pm" does not fit
-                    // two cells. Unlike the 1x1 it keeps am/pm: there is room for four
-                    // more characters here, and a bare "8–6" has to be puzzled over at
-                    // exactly the hours a UV window falls in.
+                    // Hour-rounded on two cells, because "8:34am → 5:58pm" does not fit
+                    // there. Unlike the 1x1 it keeps am/pm: there is room for four more
+                    // characters, and a bare "8–6" has to be puzzled over at exactly the
+                    // hours a UV window falls in.
+                    //
+                    // Four cells get the real times. Rounding them there would be throwing
+                    // away precision to fit a width that is not short — and the hours are
+                    // rounded *outward*, so the abbreviation is deliberately pessimistic
+                    // and worth escaping whenever it can be.
                     WidgetRows.Row.WINDOW -> Text(
                         text = when {
                             model.todaySafe -> context.getString(R.string.no_window)
                             endedAt != null -> context.getString(R.string.window_ended, endedAt)
-                            todayWindow != null -> todayWindow.rounded
-                            else -> context.getString(R.string.no_forecast)
+                            todayWindow == null -> context.getString(R.string.no_forecast)
+                            roomy -> "${todayWindow.start} → ${todayWindow.end}"
+                            else -> todayWindow.rounded
                         },
                         style = TextStyle(
                             fontSize = style.sp(15),
@@ -464,17 +468,6 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                         ),
                         maxLines = 1,
                     )
-
-                    WidgetRows.Row.PEAK -> model.todayPeak?.let { peak ->
-                        Text(
-                            text = "peak $peak",
-                            style = TextStyle(
-                                fontSize = style.sp(11),
-                                color = style.secondaryText,
-                            ),
-                            maxLines = 1,
-                        )
-                    }
 
                     WidgetRows.Row.AVERAGE -> model.todayAverage?.let { average ->
                         Text(
@@ -487,8 +480,9 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                         )
                     }
 
-                    // Tomorrow without its peak: the full face has width for all three
-                    // figures, this one does not, and the hours change a plan.
+                    // Tomorrow keeps its peak only where there is width for all three
+                    // figures. On two cells the hours are what change a plan, so the peak
+                    // is what goes.
                     WidgetRows.Row.TOMORROW -> Text(
                         text = buildString {
                             append(context.getString(R.string.tomorrow))
@@ -499,7 +493,10 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle) {
                                     append(context.getString(R.string.no_forecast))
                                 tomorrow == null ->
                                     append(context.getString(R.string.no_window_inline))
-                                else -> append("${tomorrow.start} → ${tomorrow.end}")
+                                else -> {
+                                    append("${tomorrow.start} → ${tomorrow.end}")
+                                    if (roomy) append(" · peak ${tomorrow.peak}")
+                                }
                             }
                         },
                         style = TextStyle(fontSize = style.sp(10), color = style.muted),
@@ -552,6 +549,12 @@ internal fun Headline(
     // a peak nobody knows are very different answers, and only one of them is safe.
     val peak = model.todayPeak ?: "—"
 
+    // One size for both figures: the mean of the two they used to be drawn at. A pair
+    // reading "2/7.4" in two different sizes looks like a mistake rather than a ratio —
+    // the hierarchy is carried by weight and colour instead, which says the same thing
+    // without making the second number look like a footnote.
+    val pair = (size * PAIR_SIZE_RATIO).toInt()
+
     if (stacked) {
         // Two cells wide has no room for "2/7.4" beside four lines of text, so the pair
         // goes vertical and reads as a fraction. The rule is a thin filled box: Glance has
@@ -560,7 +563,7 @@ internal fun Headline(
             Text(
                 text = reading,
                 style = TextStyle(
-                    fontSize = style.sp(size),
+                    fontSize = style.sp(pair),
                     fontWeight = FontWeight.Bold,
                     color = color,
                 ),
@@ -568,13 +571,13 @@ internal fun Headline(
             Box(
                 modifier = GlanceModifier
                     .height(1.dp)
-                    .width((size * style.scale * STACKED_RULE_RATIO).dp)
+                    .width((pair * style.scale * STACKED_RULE_RATIO).dp)
                     .background(style.muted),
             ) {}
             Text(
                 text = peak,
                 style = TextStyle(
-                    fontSize = style.sp((size * STACKED_PEAK_RATIO).toInt()),
+                    fontSize = style.sp(pair),
                     fontWeight = FontWeight.Medium,
                     color = style.secondaryText,
                 ),
@@ -587,17 +590,17 @@ internal fun Headline(
         Text(
             text = reading,
             style = TextStyle(
-                fontSize = style.sp(size),
+                fontSize = style.sp(pair),
                 fontWeight = FontWeight.Bold,
                 color = color,
             ),
         )
-        // Dimmed and smaller, so the pair reads as one figure qualified by another rather
-        // than as two readings of equal weight.
+        // Same size, lighter weight and dimmed: the pair reads as one figure qualified by
+        // another rather than as two readings of equal standing.
         Text(
             text = "/$peak",
             style = TextStyle(
-                fontSize = style.sp((size * INLINE_PEAK_RATIO).toInt()),
+                fontSize = style.sp(pair),
                 fontWeight = FontWeight.Medium,
                 color = style.secondaryText,
             ),
@@ -606,16 +609,28 @@ internal fun Headline(
 }
 
 /**
- * Below this width the compact face stacks its headline into a fraction.
+ * How many times its own height a compact widget must be before it counts as wide.
  *
- * Between a 2x1 (around 110dp) and a 4x1 (around 250dp), nearer the former: a widget
- * dragged a little past two cells still has no room for the pair side by side.
+ * A shape rather than a size, because a size is not knowable in advance. Launcher cells
+ * vary enough between devices that a 2x1 on a roomy one measures wider than a 4x1 on a
+ * cramped one — a fixed dp threshold picked for one phone had the 2x1 taking the wide
+ * branch on another, which is how this started out wrong.
+ *
+ * The ratio does not have that problem: two cells beside one is about 2:1 and four is
+ * about 4:1 whatever a cell happens to measure, so 2.8 sits clear of both. Reading the
+ * shape also follows the resizable 4x2 as it is dragged across the line, which neither a
+ * fixed width nor a per-provider setting can do.
  */
-private val STACKED_HEADLINE_BELOW = 170.dp
+private const val WIDE_ASPECT = 2.8f
 
-/** The peak's share of the reading's size, inline and stacked. */
-private const val INLINE_PEAK_RATIO = 0.55
-private const val STACKED_PEAK_RATIO = 0.62
+/**
+ * The size both headline figures are drawn at, as a share of the reading's own.
+ *
+ * The mean of the two they were previously drawn at — the reading at full size and the
+ * peak at a little over half — so the pair is one size without the number shrinking to
+ * the peak's or the peak swelling to the number's.
+ */
+private const val PAIR_SIZE_RATIO = 0.78
 
 /** Rule width as a share of the reading's point size — just wider than the digits. */
 private const val STACKED_RULE_RATIO = 0.9f

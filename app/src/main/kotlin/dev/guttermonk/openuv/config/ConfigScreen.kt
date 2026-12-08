@@ -533,7 +533,6 @@ private fun rowLabel(row: WidgetRows.Row): Int = when (row) {
     WidgetRows.Row.BAND -> R.string.config_row_band
     WidgetRows.Row.ADVICE -> R.string.config_row_advice
     WidgetRows.Row.WINDOW -> R.string.config_row_window
-    WidgetRows.Row.PEAK -> R.string.config_row_peak
     WidgetRows.Row.AVERAGE -> R.string.config_row_average
     WidgetRows.Row.TOMORROW -> R.string.config_row_tomorrow
     WidgetRows.Row.FOOTER -> R.string.config_row_footer

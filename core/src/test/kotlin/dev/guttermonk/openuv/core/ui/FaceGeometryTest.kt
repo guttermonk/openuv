@@ -254,19 +254,22 @@ class FaceGeometryTest {
     }
 
     @Test
-    fun `uncapped, the compact face would now clip rather than merely shrink`() {
-        // This used to say the opposite, and the change is the point. With six rows the
-        // face fit at the floor with nothing to spare, so the cap was earning its place on
-        // legibility alone. Splitting peak and average into separate rows made seven, and
-        // seven need about 118dp of an 83.6dp budget — 94 even squeezed to 80%, which the
-        // floor refuses to go below. The cap now prevents clipping outright.
+    fun `uncapped, the compact face is legible only at the floor`() {
+        // Every one of its rows at once fits, but only by being squeezed to 80%, where its
+        // smallest line lands at 8sp on a two-cell widget. So the cap earns its place by
+        // keeping the result readable rather than by keeping it inside the box — the floor
+        // already does that, with about half a dp to spare.
+        //
+        // That margin is thin enough to be worth watching: one more row here, or one
+        // notably taller, and the floor would be asked for more than it can give.
         val needed = FaceGeometry.contentDp(WidgetFace.COMPACT, WidgetRows())
         val budget = FaceGeometry.budgetDp.getValue(WidgetFace.COMPACT)
+        val squeezed = needed * WidgetAppearance.MIN_TEXT_SCALE
 
+        assertTrue(squeezed <= budget + TOLERANCE, "$squeezed against $budget")
         assertTrue(
-            needed * WidgetAppearance.MIN_TEXT_SCALE > budget,
-            "seven rows squeezed to the floor need " +
-                "${needed * WidgetAppearance.MIN_TEXT_SCALE} against $budget",
+            squeezed > budget * 0.99f,
+            "there should be essentially no slack; recheck the cap if this loosens",
         )
     }
 
@@ -277,18 +280,12 @@ class FaceGeometryTest {
         // that face was of two rows, and extrapolating from the line estimates is precisely
         // what has been wrong in both directions before. The cap stays where the evidence
         // is until a third row has actually been looked at on a screen.
-        val three = WidgetFace.MINI.optional
-            .take(3)
+        val all = WidgetFace.MINI.optional
             .fold(WidgetRows.NONE) { rows, row -> rows.with(row, true) }
 
-        assertTrue(FaceGeometry.drawnScale(WidgetFace.MINI, three, 1.4f) > 1f)
+        assertEquals(3, WidgetFace.MINI.optional.size)
+        assertTrue(FaceGeometry.drawnScale(WidgetFace.MINI, all, 1.4f) > 1f)
         assertEquals(2, WidgetFace.MINI.cap)
-
-        // A fourth does not, which is where the extrapolation would have ended anyway.
-        val four = WidgetFace.MINI.optional
-            .fold(WidgetRows.NONE) { rows, row -> rows.with(row, true) }
-
-        assertTrue(FaceGeometry.drawnScale(WidgetFace.MINI, four, 1.4f) < 1f)
     }
 
     @Test
@@ -306,11 +303,42 @@ class FaceGeometryTest {
             FaceGeometry.drawnScale(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults, 1.4f),
             absoluteTolerance = TOLERANCE,
         )
+        // The 4x2 draws a little under its measured 110% now, and should. Its footer was
+        // raised from 10sp to 12 — nothing on that face should be smaller than the advice
+        // line — so the same cell holds slightly less. The budget did not move, because a
+        // budget describes the cell rather than what is put in it.
         assertEquals(
-            1.1f,
+            191.4f / FaceGeometry.contentDp(WidgetFace.LARGE, WidgetFace.LARGE.defaults),
             FaceGeometry.drawnScale(WidgetFace.LARGE, WidgetFace.LARGE.defaults, 1.4f),
             absoluteTolerance = TOLERANCE,
         )
+        assertTrue(
+            FaceGeometry.drawnScale(WidgetFace.LARGE, WidgetFace.LARGE.defaults, 1.4f) < 1.1f,
+        )
+    }
+
+    @Test
+    fun `a budget describes the cell, not the content put in it`() {
+        // The two were coupled: budgetDp was computed from contentDp, so making a line
+        // taller grew the budget in step and the face went on permitting the scale it had
+        // when its content was shorter — over-permitting by exactly what had been added.
+        //
+        // Decoupled, a taller row costs headroom, which is the only honest answer when the
+        // launcher's cell has not changed.
+        WidgetFace.entries.forEach { face ->
+            val taller = FaceGeometry.contentDp(face, face.defaults) + 10f
+            val budget = FaceGeometry.budgetDp.getValue(face)
+
+            assertTrue(
+                budget < taller * 1.2f,
+                "$face budget $budget tracks its content rather than its cell",
+            )
+        }
+
+        // Stated outright: these are measurements, and nothing derives them.
+        assertEquals(90.0f, FaceGeometry.budgetDp.getValue(WidgetFace.MINI))
+        assertEquals(83.6f, FaceGeometry.budgetDp.getValue(WidgetFace.COMPACT))
+        assertEquals(191.4f, FaceGeometry.budgetDp.getValue(WidgetFace.LARGE))
     }
 
     @Test

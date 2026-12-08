@@ -160,7 +160,6 @@
     <string name="config_row_band">Band name (LOW, HIGH)</string>
     <string name="config_row_advice">Protection advice</string>
     <string name="config_row_window">Danger window times</string>
-    <string name="config_row_peak">Peak</string>
     <string name="config_row_average">Average</string>
     <string name="config_row_tomorrow">Tomorrow</string>
     <string name="config_row_footer">Source and age</string>
