@@ -86,7 +86,12 @@ class SettingsStore(private val context: Context) {
 
         return UvSettings(
             appearance = WidgetAppearance(
+                // Every face, from the enum rather than by hand. Listing them was how the
+                // 4x1 came to be written on save and never read back: it was added to the
+                // enum, to the writer and to the settings screen, and missed here, so it
+                // silently kept the compiled-in defaults however it was configured.
                 large = decodeFace(prefs, WidgetFace.LARGE),
+                wide = decodeFace(prefs, WidgetFace.WIDE),
                 compact = decodeFace(prefs, WidgetFace.COMPACT),
                 mini = decodeFace(prefs, WidgetFace.MINI),
                 background = prefs[BACKGROUND]

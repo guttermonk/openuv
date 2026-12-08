@@ -276,7 +276,12 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
                     ),
                     maxLines = 1,
                 )
+
+                // The band holds the left, the figures the right, and the gap between them
+                // is whatever is left over. With no band the figures have nothing to be
+                // opposite, so they sit at the left where every line below them starts.
                 Spacer(GlanceModifier.width(10.dp))
+                Spacer(GlanceModifier.defaultWeight())
             }
 
             Headline(model, size = 56, style = style)

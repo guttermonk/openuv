@@ -554,6 +554,22 @@ class WidgetAppearanceTest {
     }
 
     @Test
+    fun `every face is reachable through the same accessors`() {
+        // The 4x1 was added to the enum, the writer and the settings screen, and missed in
+        // the reader — so it was written on save and never read back, keeping its
+        // compiled-in defaults however it was configured. Walking the enum rather than
+        // listing faces is what stops the next one being missed somewhere.
+        val changed = WidgetFace.entries.fold(WidgetAppearance()) { appearance, face ->
+            appearance.mapFace(face) { it.copy(textScale = 1.15f) }
+        }
+
+        WidgetFace.entries.forEach { face ->
+            assertEquals(1.15f, changed.textScaleFor(face), "$face was not settable")
+            assertTrue(changed.settings(face) !== WidgetAppearance().settings(face), "$face")
+        }
+    }
+
+    @Test
     fun `the wide face is its own, because it diverges in a way settings describe`() {
         // Merging the average into the window's line changes how many lines there are, and
         // so what the cap and the drag order mean. One settings group could not say "two
