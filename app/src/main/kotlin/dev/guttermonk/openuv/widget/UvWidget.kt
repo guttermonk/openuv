@@ -431,27 +431,21 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, face: Widge
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Four cells have slack to spare, and centring the pair spent all of it on the
-        // outer edges while the two halves stayed 8dp apart. Weighted spacers split it
-        // 40/20/40 instead — two parts each side, one between — so the reading and the
-        // lines beside it are told apart by the gap rather than only by their alignment.
-        //
-        // Two cells have no slack worth dividing, so they stay centred as a block.
-        if (roomy) {
-            Spacer(GlanceModifier.defaultWeight())
-            Spacer(GlanceModifier.defaultWeight())
-        }
-
         // Two cells wide has no room for "2/7.4" beside four lines of text; four cells
         // has plenty. Decided from the width this widget actually got rather than from
         // which provider placed it, because the 4x1 and the 2x1 are the same face and the
         // resizable widget can be dragged between the two.
         Headline(model, size = if (roomy) 30 else 26, style = style, stacked = !roomy)
 
-        // A floor under the gap, so the two never touch when the lines are long enough to
-        // collapse the weighted spacers.
-        Spacer(GlanceModifier.width(8.dp))
-        if (roomy) Spacer(GlanceModifier.defaultWeight())
+        // Four cells get a wider gap between the reading and the lines beside it, which
+        // takes its width out of the two outer edges: the block is wider, so centring it
+        // leaves less over on each side.
+        //
+        // A fixed width rather than weighted spacers. Weights made it worse — a weighted
+        // child changes how the row measures the unweighted ones next to it, so the text
+        // column was squeezed, ellipsised earlier, and ended up narrower than it had been.
+        // The slack grew instead of moving, which is the opposite of the point.
+        Spacer(GlanceModifier.width(if (roomy) 28.dp else 8.dp))
 
         // No defaultWeight: the column is as wide as its longest line, which is what lets
         // the pair of them be centred. Every line is still capped at one, so a line that
@@ -592,13 +586,6 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, face: Widge
                     WidgetRows.Row.NUMBER -> Unit
                 }
             }
-        }
-
-        // The other two parts of the 40/20/40. Equal spacers because Glance's weight takes
-        // no value: the ratio is expressed by how many of them sit where.
-        if (roomy) {
-            Spacer(GlanceModifier.defaultWeight())
-            Spacer(GlanceModifier.defaultWeight())
         }
     }
 }
