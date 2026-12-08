@@ -422,8 +422,10 @@ private fun WidgetsTab(
     // Only rows this face can draw. A greyed-out "Protection advice" on the 1x1 would be
     // honest about the limit but useless as a control, and one cell cannot show that line
     // at any size — it is absent, not merely crowded out.
+    val movable = face.movable(rows)
     ReorderableRows(
-        items = rows.ordered().filter { it in face.optional },
+        items = movable,
+        ridersOf = { face.riders(rows, it) },
         isShown = rows::shows,
         canEnable = { face.canEnable(rows, it) },
         onToggle = { row ->
@@ -433,10 +435,17 @@ private fun WidgetsTab(
         },
         onMove = { from, to ->
             onChange { current ->
-                current.mapFace(face) { it.copy(rows = rows.movedWithin(face.optional, from, to)) }
+                // Only rows that own a line take part in the ordering. A rider has no
+                // position of its own to move — it is wherever the row it rides is.
+                current.mapFace(face) {
+                    it.copy(rows = rows.movedWithin(movable.toSet(), from, to))
+                }
             }
         },
     )
+    if (face.attached.isNotEmpty()) {
+        Hint(stringResource(R.string.config_rows_attached_note))
+    }
     Hint(stringResource(R.string.config_rows_reorder_note))
 
     // Above the rows rather than among them: it costs no line, so it is not subject to the
@@ -555,6 +564,7 @@ private fun rowLabel(row: WidgetRows.Row): Int = when (row) {
 @Composable
 private fun ReorderableRows(
     items: List<WidgetRows.Row>,
+    ridersOf: (WidgetRows.Row) -> List<WidgetRows.Row>,
     isShown: (WidgetRows.Row) -> Boolean,
     canEnable: (WidgetRows.Row) -> Boolean,
     onToggle: (WidgetRows.Row) -> Unit,
@@ -610,6 +620,27 @@ private fun ReorderableRows(
                     .zIndex(if (held) 1f else 0f)
                     .graphicsLayer { translationY = shift },
             )
+
+            // Drawn on the line above, so shown indented and without a handle: it has a
+            // switch of its own but no position of its own. Carried along by the same
+            // shift, so a drag moves the pair together.
+            ridersOf(row).forEach { rider ->
+                RowToggle(
+                    label = rowLabel(rider),
+                    checked = isShown(rider),
+                    enabled = canEnable(rider),
+                    held = held,
+                    onToggle = { onToggle(rider) },
+                    onMoveBy = {},
+                    onDrag = {},
+                    onDragEnd = {},
+                    modifier = Modifier
+                        .zIndex(if (held) 1f else 0f)
+                        .graphicsLayer { translationY = shift },
+                    showHandle = false,
+                    indented = true,
+                )
+            }
         }
     }
 }
@@ -641,6 +672,8 @@ private fun RowToggle(
     modifier: Modifier = Modifier,
     /** False for a switch that is not a row and so has nothing to reorder. */
     showHandle: Boolean = true,
+    /** True for a row drawn on the line above it, which the indent says. */
+    indented: Boolean = false,
 ) {
     val name = stringResource(label)
     val moveUp = stringResource(R.string.config_row_move_up, name)
@@ -658,7 +691,7 @@ private fun RowToggle(
                 }
             }
             .clickable(enabled = enabled, onClick = onToggle)
-            .padding(vertical = 4.dp),
+            .padding(start = if (indented) 28.dp else 0.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showHandle) Text(

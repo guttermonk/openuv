@@ -141,6 +141,15 @@ private fun Now(model: WidgetModel.Ready, place: String, following: Boolean) {
     val dark = isSystemInDarkTheme()
     val accent = UvColors.band(model.band, dark)
 
+    // The reading and its band name are one statement and take one colour: the band's,
+    // dimmed together when the forecast is old, because a colour at full strength asserts
+    // a currency a stale reading does not have. Colouring only the number left a grey 0
+    // beside a green LOW in the same breath.
+    val reading = when (model.staleness) {
+        Staleness.FRESH -> accent
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -153,12 +162,7 @@ private fun Now(model: WidgetModel.Ready, place: String, following: Boolean) {
                     text = model.uvNow?.toString() ?: "—",
                     style = MaterialTheme.typography.displayLarge,
                     fontWeight = FontWeight.Bold,
-                    // Dimmed when the reading is old, matching the widget: a stale number
-                    // at full strength asserts a currency it does not have.
-                    color = when (model.staleness) {
-                        Staleness.FRESH -> accent
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = reading,
                 )
 
                 Spacer(Modifier.width(16.dp))
@@ -168,7 +172,7 @@ private fun Now(model: WidgetModel.Ready, place: String, following: Boolean) {
                         text = model.band.label.uppercase(),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = accent,
+                        color = reading,
                     )
                     val where = when {
                         following -> stringResource(R.string.home_following_location)

@@ -303,18 +303,63 @@ class FaceGeometryTest {
             FaceGeometry.drawnScale(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults, 1.4f),
             absoluteTolerance = TOLERANCE,
         )
-        // The 4x2 draws a little under its measured 110% now, and should. Its footer was
-        // raised from 10sp to 12 — nothing on that face should be smaller than the advice
-        // line — so the same cell holds slightly less. The budget did not move, because a
-        // budget describes the cell rather than what is put in it.
+        // The 4x2 is no longer at its measured 110%, and should not be. Its content has
+        // changed on both sides since: a larger footer and advice line, against a headline
+        // that pairing the peak took from 56sp to 43. The budget did not move — it
+        // describes the cell — so the scale is simply whatever fills that cell now.
         assertEquals(
             191.4f / FaceGeometry.contentDp(WidgetFace.LARGE, WidgetFace.LARGE.defaults),
             FaceGeometry.drawnScale(WidgetFace.LARGE, WidgetFace.LARGE.defaults, 1.4f),
             absoluteTolerance = TOLERANCE,
         )
+    }
+
+    @Test
+    fun `the large headline's height follows what it is drawing`() {
+        // Pairing the peak beside the reading takes the headline from 56sp to 43, which is
+        // real height the face no longer needs. Reserving the tall figure regardless was
+        // what left it holding back room it could not spend; reserving the short one
+        // regardless would clip whenever someone turned the pairing off.
+        val rows = WidgetFace.LARGE.defaults
+
+        val solo = FaceGeometry.contentDp(WidgetFace.LARGE, rows, shape = HeadlineShape.SOLO)
+        val paired = FaceGeometry.contentDp(WidgetFace.LARGE, rows, shape = HeadlineShape.PAIRED)
+
+        assertTrue(solo > paired, "solo $solo should need more than paired $paired")
         assertTrue(
-            FaceGeometry.drawnScale(WidgetFace.LARGE, WidgetFace.LARGE.defaults, 1.4f) < 1.1f,
+            FaceGeometry.drawnScale(WidgetFace.LARGE, rows, 1.4f, shape = HeadlineShape.SOLO) <
+                FaceGeometry.drawnScale(
+                    WidgetFace.LARGE,
+                    rows,
+                    1.4f,
+                    shape = HeadlineShape.PAIRED,
+                ),
+            "the taller headline should leave less room for type",
         )
+    }
+
+    @Test
+    fun `the large face still fits at every scale with the taller headline`() {
+        // The case that would clip if the estimate followed only the paired shape.
+        val budget = FaceGeometry.budgetDp.getValue(WidgetFace.LARGE)
+
+        legalRowSets(WidgetFace.LARGE).forEach { rows ->
+            SCALES.forEach { requested ->
+                val drawn = FaceGeometry.drawnScale(
+                    WidgetFace.LARGE,
+                    rows,
+                    requested,
+                    shape = HeadlineShape.SOLO,
+                )
+                val needed = FaceGeometry.contentDp(
+                    WidgetFace.LARGE,
+                    rows,
+                    shape = HeadlineShape.SOLO,
+                ) * drawn
+
+                assertTrue(needed <= budget + TOLERANCE, "$rows at $requested needs $needed")
+            }
+        }
     }
 
     @Test
@@ -326,8 +371,8 @@ class FaceGeometryTest {
         // padding and margin settings moved everything except the reading.
         val sparse = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
 
-        val flat = FaceGeometry.contentDp(WidgetFace.COMPACT, sparse, stacked = false)
-        val tall = FaceGeometry.contentDp(WidgetFace.COMPACT, sparse, stacked = true)
+        val flat = FaceGeometry.contentDp(WidgetFace.COMPACT, sparse, shape = HeadlineShape.PAIRED)
+        val tall = FaceGeometry.contentDp(WidgetFace.COMPACT, sparse, shape = HeadlineShape.STACKED)
 
         assertTrue(tall > flat, "stacked $tall should exceed inline $flat")
     }
@@ -343,14 +388,14 @@ class FaceGeometryTest {
             rows = sparse,
             requested = WidgetAppearance.MAX_TEXT_SCALE,
             paddingFactor = WidgetPadding.NONE.factor,
-            stacked = true,
+            shape = HeadlineShape.STACKED,
         )
         val roomy = FaceGeometry.drawnScale(
             face = WidgetFace.COMPACT,
             rows = sparse,
             requested = WidgetAppearance.MAX_TEXT_SCALE,
             paddingFactor = WidgetPadding.ROOMY.factor,
-            stacked = true,
+            shape = HeadlineShape.STACKED,
         )
 
         assertTrue(tight > roomy, "padding should cost type: $tight then $roomy")
@@ -366,7 +411,7 @@ class FaceGeometryTest {
             FaceGeometry.contentDp(
                 WidgetFace.COMPACT,
                 WidgetFace.COMPACT.defaults,
-                stacked = true,
+                shape = HeadlineShape.STACKED,
             ),
         )
         assertEquals(76f, FaceGeometry.contentDp(WidgetFace.COMPACT, WidgetFace.COMPACT.defaults))

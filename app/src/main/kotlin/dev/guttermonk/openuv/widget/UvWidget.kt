@@ -26,6 +26,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
@@ -212,9 +213,11 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
 
     // Today's line carries the window times and the figures together, so whichever of the
     // two the user put first decides where the pair sits and the other folds into it.
-    val todayAnchor = visible.firstOrNull {
-        it == WidgetRows.Row.WINDOW || it == WidgetRows.Row.AVERAGE
-    }
+    // The window owns the line and the average rides it, so the pair sits where the window
+    // sits. Only when the window is hidden does the average decide, which keeps the figures
+    // on screen rather than dropping them with the row they were attached to.
+    val todayAnchor = visible.firstOrNull { it == WidgetRows.Row.WINDOW }
+        ?: visible.firstOrNull { it == WidgetRows.Row.AVERAGE }
 
     // Band is excluded: it sits beside the number rather than taking a line, which is
     // where it has always been and what keeps it free. Its place in the order is the one
@@ -242,19 +245,29 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
         ?: -1
 
     Column(modifier = GlanceModifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Headline(model, size = 56, style = style)
             if (style.rows.band) {
-                Spacer(GlanceModifier.width(10.dp))
+                // Pushed to the far edge rather than set a few dp away. Beside the pair it
+                // landed immediately after the peak, so "7.4 LOW" read as the band of the
+                // peak rather than of the reading. The width between them was empty
+                // anyway; spending it on separation makes the two read apart and costs
+                // nothing that was being used.
+                Spacer(GlanceModifier.defaultWeight())
                 Text(
                     // ROOT, not the device locale: UvBand.label is a hardcoded English
                     // string, and case-mapping one of those under e.g. Turkish rules is
                     // simply wrong. It is also the locale read lint rightly objects to.
                     text = model.band.label.uppercase(Locale.ROOT),
                     style = TextStyle(
-                        fontSize = style.sp(14),
+                        fontSize = style.sp(16),
                         fontWeight = FontWeight.Medium,
-                        color = style.secondaryText,
+                        // The band's own colour, as the reading carries: "LOW" names the
+                        // severity, and that palette is what severity is drawn in.
+                        color = style.headline(model.band, model.staleness),
                     ),
                 )
             }
@@ -273,7 +286,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
                 WidgetRows.Row.ADVICE -> Text(
                     text = context.getString(protectionText(model.protection)),
                     style = TextStyle(
-                        fontSize = style.sp(12),
+                        fontSize = style.sp(14),
                         fontWeight = FontWeight.Medium,
                         // Dimmed once today's window has closed: still worth reading, no
                         // longer a call to act. The band colour would say the opposite.
@@ -294,7 +307,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
                             // Not knowing is not the same as safe, and only one of them is
                             // a claim the widget is entitled to make.
                             !model.tomorrowKnown ->
-                                append(context.getString(R.string.no_forecast))
+                                append(context.getString(R.string.no_forecast_inline))
                             tomorrow == null ->
                                 append(context.getString(R.string.no_window_inline))
                             else ->
@@ -304,7 +317,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
                     // Secondary rather than muted. It was the dimmest tone on the face at
                     // the same size as the advice above it, which read as smaller — the
                     // eye takes low contrast for small type.
-                    style = TextStyle(fontSize = style.sp(12), color = style.secondaryText),
+                    style = TextStyle(fontSize = style.sp(14), color = style.secondaryText),
                 )
 
                 // Twelve, not ten. Nothing on this face should be smaller than the advice
@@ -312,7 +325,7 @@ private fun FullFace(model: WidgetModel.Ready, style: FaceStyle) {
                 WidgetRows.Row.FOOTER -> Text(
                     text = model.footer,
                     style = TextStyle(
-                        fontSize = style.sp(12),
+                        fontSize = style.sp(14),
                         color = footerColor(model, style),
                     ),
                 )
@@ -350,7 +363,7 @@ private fun TodayLine(
                     val endedAt = model.todayEndedAt
                     val todayWindow = model.today
                     when {
-                        model.todaySafe -> append(context.getString(R.string.no_window_inline))
+                        model.todaySafe -> append(context.getString(R.string.no_window_leading))
                         endedAt != null ->
                             append(context.getString(R.string.window_ended, endedAt))
                         todayWindow != null ->
@@ -374,7 +387,7 @@ private fun TodayLine(
     if (line.isNotEmpty()) Text(
         text = line,
         style = TextStyle(
-            fontSize = style.sp(14),
+            fontSize = style.sp(16),
             fontWeight = FontWeight.Medium,
             color = style.primaryText,
         ),
@@ -425,7 +438,11 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, roomy: Bool
                 when (row) {
                     WidgetRows.Row.BAND -> Text(
                         text = model.band.label.uppercase(Locale.ROOT),
-                        style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
+                        style = TextStyle(
+                            fontSize = style.sp(11),
+                            // The band's own colour, as on every other face.
+                            color = style.headline(model.band, model.staleness),
+                        ),
                         maxLines = 1,
                     )
 
@@ -496,12 +513,21 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, roomy: Bool
                             val tomorrow = model.tomorrow
                             when {
                                 !model.tomorrowKnown ->
-                                    append(context.getString(R.string.no_forecast))
+                                    append(context.getString(R.string.no_forecast_inline))
                                 tomorrow == null ->
                                     append(context.getString(R.string.no_window_inline))
+                                // Rounded on two cells, like the window row above it:
+                                // the same width constrains both, and one row of the
+                                // pair showing 8am-6pm while the other showed
+                                // 8:34am to 5:58pm was the face disagreeing with
+                                // itself about how much room it had.
                                 else -> {
-                                    append("${tomorrow.start} → ${tomorrow.end}")
-                                    if (roomy) append(" · peak ${tomorrow.peak}")
+                                    if (roomy) {
+                                        append("${tomorrow.start} → ${tomorrow.end}")
+                                        append(" · peak ${tomorrow.peak}")
+                                    } else {
+                                        append(tomorrow.rounded)
+                                    }
                                 }
                             }
                         },

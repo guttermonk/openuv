@@ -141,7 +141,15 @@ private fun MiniReady(model: WidgetModel.Ready, style: FaceStyle) {
                 // string, and case-mapping one of those under Turkish rules is wrong.
                 WidgetRows.Row.BAND -> Text(
                     text = model.band.label.uppercase(Locale.ROOT),
-                    style = TextStyle(fontSize = style.sp(11), color = style.secondaryText),
+                    style = TextStyle(
+                        fontSize = style.sp(11),
+                        // The band's own colour, as the number above it carries. It names
+                        // the severity, and severity is what this palette is for — drawn
+                        // in grey it read as a caption rather than as a reading. Dimmed
+                        // with the number when the forecast is stale, for the same reason
+                        // the number is: a colour asserts a currency the reading lacks.
+                        color = style.headline(model.band, model.staleness),
+                    ),
                     maxLines = 1,
                 )
 

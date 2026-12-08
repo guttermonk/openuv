@@ -275,6 +275,32 @@ enum class WidgetFace(
     ;
 
     /**
+     * Rows this face draws on another row's line rather than on a line of their own.
+     *
+     * The large face puts the average on the window's line, so moving the average has no
+     * effect there — it goes where the window goes. A list that offered a handle for it
+     * anyway invited the user to drag something that could not move, which is the same
+     * dishonesty as a switch for a row that is never drawn.
+     *
+     * Keyed by the rider, valued by what it rides. Both keep their own switch: sharing a
+     * line is about position, not about visibility.
+     */
+    val attached: Map<WidgetRows.Row, WidgetRows.Row>
+        get() = when (this) {
+            LARGE -> mapOf(WidgetRows.Row.AVERAGE to WidgetRows.Row.WINDOW)
+            // Both draw the average on a line of its own, so it moves on its own.
+            COMPACT, MINI -> emptyMap()
+        }
+
+    /** The rows a user can actually reorder here: everything that owns its own line. */
+    fun movable(rows: WidgetRows): List<WidgetRows.Row> =
+        rows.ordered().filter { it in optional && it !in attached }
+
+    /** What rides [row] on this face, in the order the rows list has them. */
+    fun riders(rows: WidgetRows, row: WidgetRows.Row): List<WidgetRows.Row> =
+        rows.ordered().filter { it in optional && attached[it] == row }
+
+    /**
      * Whether [row] may be switched on. False once the cap is reached, which the screen
      * shows by disabling the remaining switches rather than letting a tap do nothing.
      */

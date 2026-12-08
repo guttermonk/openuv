@@ -10,6 +10,7 @@ import androidx.glance.unit.ColorProvider
 import dev.guttermonk.openuv.core.Staleness
 import dev.guttermonk.openuv.core.UvBand
 import dev.guttermonk.openuv.core.ui.FaceGeometry
+import dev.guttermonk.openuv.core.ui.HeadlineShape
 import dev.guttermonk.openuv.core.ui.ResolvedTone
 import dev.guttermonk.openuv.core.ui.WidgetAppearance
 import dev.guttermonk.openuv.core.ui.WidgetBackground
@@ -89,8 +90,24 @@ internal data class FaceStyle(
             // widget will draw at rather than the one it would draw at with no margin.
             verticalPaddingDp = appearance.verticalPadding,
             paddingFactor = appearance.paddingFor(face).factor,
-            stacked = stacked,
+            shape = headlineShape(appearance, face, stacked),
         )
+
+        /**
+         * Which of the three headline layouts this face will draw.
+         *
+         * Derived rather than passed, so the fitting and the renderer cannot disagree
+         * about it: both ask this.
+         */
+        private fun headlineShape(
+            appearance: WidgetAppearance,
+            face: WidgetFace,
+            stacked: Boolean,
+        ): HeadlineShape = when {
+            !appearance.headlinePeakOn(face) -> HeadlineShape.SOLO
+            stacked -> HeadlineShape.STACKED
+            else -> HeadlineShape.PAIRED
+        }
 
         /**
          * The largest top-and-bottom margin this face can take without clipping, in dp.
@@ -139,7 +156,7 @@ internal data class FaceStyle(
                 availableDp = availableDp,
                 verticalPaddingDp = appearance.verticalPadding,
                 paddingFactor = appearance.paddingFor(face).factor,
-                stacked = stacked,
+                shape = headlineShape(appearance, face, stacked),
             )
             val scale = layout.scale
 

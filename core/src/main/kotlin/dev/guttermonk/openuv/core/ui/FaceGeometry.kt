@@ -10,6 +10,16 @@ package dev.guttermonk.openuv.core.ui
  * forbidding a quarter of a cell that was free. In `:core` the claim
  * ["every legal row set fits"][FaceGeometryTest] is a test rather than a hope.
  */
+/**
+ * What the headline is: the reading alone, the reading beside its peak, or the two
+ * stacked as a fraction.
+ *
+ * It changes the headline's height by a third, so the fitting has to know which one it
+ * will be. A boolean said whether it stacked but not whether there was a peak at all,
+ * which left the solo case — the tallest of the three — indistinguishable from the pair.
+ */
+enum class HeadlineShape { SOLO, PAIRED, STACKED }
+
 object FaceGeometry {
 
     /**
@@ -32,19 +42,21 @@ object FaceGeometry {
      * The large face. Band shares the number's row and peak/average share the window line,
      * so neither adds height of its own.
      */
+    // The reading is not among these — its height depends on its shape, so it is a term
+    // of its own. See [headlineDp].
+    //
+    // Each carries the 3dp separator drawn above it as well as its own text, so the count
+    // stays right however many blocks are visible. Holding the separators in the padding
+    // meant one fixed figure standing in for a variable number of them, and it went stale
+    // as soon as the face began laying its blocks out in the user's order.
+    //
+    // Raised with the type they draw at: the room the shorter headline gave back went
+    // into these rather than into more empty space.
     private val FULL_LINES = mapOf(
-        WidgetRows.Row.NUMBER to 68f,
-        // Each of these carries the 3dp separator drawn above it as well as its own text,
-        // so the count stays right however many blocks are visible. Holding the separators
-        // in the padding meant one fixed figure standing in for a variable number of them,
-        // and it went stale as soon as the face began laying its blocks out in the user's
-        // order rather than a fixed sequence.
-        WidgetRows.Row.ADVICE to 19f,
-        WidgetRows.Row.WINDOW to 22f,
-        WidgetRows.Row.TOMORROW to 19f,
-        // Raised with the footer's own type, which went from 10sp to 12: nothing on this
-        // face should be smaller than the advice line, and this was the one thing that was.
-        WidgetRows.Row.FOOTER to 18f,
+        WidgetRows.Row.ADVICE to 21f,
+        WidgetRows.Row.WINDOW to 23f,
+        WidgetRows.Row.TOMORROW to 21f,
+        WidgetRows.Row.FOOTER to 21f,
     )
 
     /**
@@ -102,9 +114,27 @@ object FaceGeometry {
      * taller than, so the margin and padding settings moved the rows and left the reading
      * where it was.
      */
-    private fun besideDp(face: WidgetFace, stacked: Boolean): Float = when (face) {
-        WidgetFace.COMPACT -> if (stacked) 52f else 30f
+    private fun besideDp(face: WidgetFace, shape: HeadlineShape): Float = when (face) {
+        WidgetFace.COMPACT -> if (shape == HeadlineShape.STACKED) 52f else 30f
         WidgetFace.LARGE, WidgetFace.MINI -> 0f
+    }
+
+    /**
+     * What the reading occupies on a face that draws it *above* the rows.
+     *
+     * Only the large face varies with shape here. Pairing the peak beside the reading took
+     * the headline from 56sp to 43, which is about 14dp of height it had been reserving
+     * and no longer needs — the room now in its lines. Turning the pairing off gives the
+     * reading its full size back, and the estimate has to follow or the face would
+     * reserve for the short one and draw the tall one.
+     *
+     * The 1x1 keeps its figure among its lines: its headline barely moves between shapes,
+     * and its calibration predates the pairing, so changing the estimate would leave a
+     * measured budget describing content that no longer matches it.
+     */
+    private fun headlineDp(face: WidgetFace, shape: HeadlineShape): Float = when (face) {
+        WidgetFace.LARGE -> if (shape == HeadlineShape.SOLO) 68f else 54f
+        WidgetFace.COMPACT, WidgetFace.MINI -> 0f
     }
 
     /**
@@ -122,11 +152,14 @@ object FaceGeometry {
         rows: WidgetRows,
         fontScale: Float = 1f,
         paddingFactor: Float = 1f,
-        stacked: Boolean = false,
+        shape: HeadlineShape = HeadlineShape.PAIRED,
     ): Float = (
-        // The taller of the two columns, not their sum: on the compact face the reading
-        // sits beside the rows. Everywhere else [besideDp] is zero and this is the rows.
-        maxOf(rows.contentDp(lines(face)), besideDp(face, stacked)) +
+        // The taller of the two columns, not their sum: the compact face puts the reading
+        // beside the rows, the others above them. Each face has one of the two terms.
+        maxOf(
+            rows.contentDp(lines(face)) + headlineDp(face, shape),
+            besideDp(face, shape),
+        ) +
             2 * containerPaddingDp(face, paddingFactor) +
             fixedSpacingDp(face)
         ) * fontScale
@@ -194,7 +227,7 @@ object FaceGeometry {
         availableDp: Float = Float.POSITIVE_INFINITY,
         verticalPaddingDp: Float = 0f,
         paddingFactor: Float = 1f,
-        stacked: Boolean = false,
+        shape: HeadlineShape = HeadlineShape.PAIRED,
     ): Float = layout(
         face = face,
         rows = rows,
@@ -203,7 +236,7 @@ object FaceGeometry {
         availableDp = availableDp,
         verticalPaddingDp = verticalPaddingDp,
         paddingFactor = paddingFactor,
-        stacked = stacked,
+        shape = shape,
     ).scale
 
     /**
@@ -230,10 +263,10 @@ object FaceGeometry {
         availableDp: Float = Float.POSITIVE_INFINITY,
         verticalPaddingDp: Float = 0f,
         paddingFactor: Float = 1f,
-        stacked: Boolean = false,
+        shape: HeadlineShape = HeadlineShape.PAIRED,
     ): FaceLayout {
         val cell = minOf(budgetDp.getValue(face), availableDp)
-        val atUnitScale = contentDp(face, rows, fontScale, paddingFactor, stacked)
+        val atUnitScale = contentDp(face, rows, fontScale, paddingFactor, shape)
 
         val scale = WidgetAppearance.fitScale(
             requested = requested,

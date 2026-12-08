@@ -525,6 +525,48 @@ class WidgetAppearanceTest {
     }
 
     @Test
+    fun `a row drawn on another row's line is not offered a position of its own`() {
+        // The large face puts the average on the window's line, so dragging the average
+        // there did nothing — it went where the window went. Offering a handle for it was
+        // the same dishonesty as a switch for a row that is never drawn.
+        val rows = WidgetRows()
+
+        assertEquals(
+            WidgetRows.Row.WINDOW,
+            WidgetFace.LARGE.attached[WidgetRows.Row.AVERAGE],
+        )
+        assertTrue(WidgetRows.Row.AVERAGE !in WidgetFace.LARGE.movable(rows))
+        assertEquals(
+            listOf(WidgetRows.Row.AVERAGE),
+            WidgetFace.LARGE.riders(rows, WidgetRows.Row.WINDOW),
+        )
+    }
+
+    @Test
+    fun `a rider keeps its own switch`() {
+        // Sharing a line is about position, not visibility: the figures can still be
+        // turned off without the window times going with them.
+        val withoutAverage = WidgetRows().with(WidgetRows.Row.AVERAGE, false)
+
+        assertTrue(withoutAverage.shows(WidgetRows.Row.WINDOW))
+        assertTrue(!withoutAverage.shows(WidgetRows.Row.AVERAGE))
+        assertTrue(WidgetFace.LARGE.canEnable(withoutAverage, WidgetRows.Row.AVERAGE))
+    }
+
+    @Test
+    fun `the faces that draw the average on its own line still move it`() {
+        // Only the large face merges the two. On the others the average owns a line, so it
+        // has a position and a handle like anything else.
+        listOf(WidgetFace.COMPACT, WidgetFace.MINI).forEach { face ->
+            assertTrue(face.attached.isEmpty(), "$face should attach nothing")
+            assertTrue(
+                WidgetRows.Row.AVERAGE in face.movable(WidgetRows()),
+                "$face should let the average move",
+            )
+        }
+    }
+
+    @Test
     fun `the background fills its cell until asked not to`() {
         // The default has to leave every existing widget looking exactly as it did, so a
         // zero inset and an unset radius are the only defensible starting point.
