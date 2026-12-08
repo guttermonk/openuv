@@ -168,6 +168,10 @@ class SettingsStore(private val context: Context) {
                 ?: WidgetPadding.fromSlug(prefs[LEGACY_PADDING])
                 ?: WidgetPadding.NORMAL,
             headlinePeak = prefs[headlinePeakKey(face)] ?: true,
+            // Defaulted per face rather than to one value, so an install that never opens
+            // the settings gets a 1x1 with a whole number and wider faces with a decimal.
+            roundCurrent = prefs[roundCurrentKey(face)] ?: face.roundsByDefault,
+            roundPeak = prefs[roundPeakKey(face)] ?: face.roundsByDefault,
         )
     }
 
@@ -246,6 +250,8 @@ class SettingsStore(private val context: Context) {
                 prefs[scaleKey(face)] = appearance.settings(face).textScale
                 prefs[paddingKey(face)] = appearance.settings(face).padding.slug
                 prefs[headlinePeakKey(face)] = appearance.settings(face).headlinePeak
+                prefs[roundCurrentKey(face)] = appearance.settings(face).roundCurrent
+                prefs[roundPeakKey(face)] = appearance.settings(face).roundPeak
                 prefs[orderKey(face)] = rows.ordered().joinToString(",") { it.slug }
                 WidgetRows.Row.OPTIONAL.forEach { row ->
                     prefs[rowKey(face, row)] = rows.shows(row)
@@ -283,6 +289,12 @@ class SettingsStore(private val context: Context) {
 
         fun headlinePeakKey(face: WidgetFace) =
             booleanPreferencesKey("headline_peak_${face.slug}")
+
+        fun roundCurrentKey(face: WidgetFace) =
+            booleanPreferencesKey("round_current_${face.slug}")
+
+        fun roundPeakKey(face: WidgetFace) =
+            booleanPreferencesKey("round_peak_${face.slug}")
 
         /** The combined peak-and-average row, as 0.8.x wrote it per face. */
         fun legacyPeakAverageKey(face: WidgetFace) =

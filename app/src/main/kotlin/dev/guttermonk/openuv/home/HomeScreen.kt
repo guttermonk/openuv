@@ -159,7 +159,7 @@ private fun Now(model: WidgetModel.Ready, place: String, following: Boolean) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = model.uvNow?.toString() ?: "—",
+                    text = model.uvNowWhole ?: "—",
                     style = MaterialTheme.typography.displayLarge,
                     fontWeight = FontWeight.Bold,
                     color = reading,
@@ -278,12 +278,12 @@ private fun TodayCard(model: WidgetModel.Ready) {
             else -> Statement(stringResource(R.string.home_no_forecast))
         }
 
-        if (model.todayPeak != null || model.todayAverage != null) {
+        if (model.todayPeakDecimal != null || model.todayAverage != null) {
             Spacer(Modifier.height(12.dp))
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                model.todayPeak?.let { Figure(stringResource(R.string.home_peak), it) }
+                model.todayPeakDecimal?.let { Figure(stringResource(R.string.home_peak), it) }
                 model.todayAverage?.let { Figure(stringResource(R.string.home_average), it) }
             }
         }

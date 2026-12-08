@@ -523,9 +523,13 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, face: Widge
                         style = TextStyle(
                             fontSize = style.sp(15),
                             fontWeight = FontWeight.Medium,
-                            // Dimmed once the window has closed, matching the 1x1: at full
-                            // strength a time reads as something still ahead.
-                            color = if (endedAt != null) style.muted else style.primaryText,
+                            // Full strength whether or not the window has closed, matching
+                            // the 4x2. Dimming it was meant to say "this is behind you", but
+                            // the row already says so in words — "Ended 17:58" is not a time
+                            // that can be mistaken for one still ahead — so all the dimming
+                            // did was make the evening's figures hard to read. Only the 1x1
+                            // still dims, where the row is bare hours with nothing to say it.
+                            color = style.primaryText,
                         ),
                         maxLines = 1,
                     )
@@ -604,7 +608,9 @@ internal fun Headline(
     style: FaceStyle,
     stacked: Boolean = false,
 ) {
-    val reading = model.uvNow?.toString() ?: "—"
+    // Whole or to one decimal place, per the setting for this face. Both forms come off the
+    // model already formatted, so the four faces cannot round the same figure differently.
+    val reading = (if (style.roundCurrent) model.uvNowWhole else model.uvNowDecimal) ?: "—"
     val color = style.headline(model.band, model.staleness)
 
     if (!style.headlinePeak) {
@@ -625,7 +631,7 @@ internal fun Headline(
     //
     // An em dash when the forecast does not reach today. Not "0" — a peak of nothing and
     // a peak nobody knows are very different answers, and only one of them is safe.
-    val peak = model.todayPeak ?: "—"
+    val peak = (if (style.roundPeak) model.todayPeakWhole else model.todayPeakDecimal) ?: "—"
 
     // One size for both figures: the mean of the two they used to be drawn at. A pair
     // reading "2/7.4" in two different sizes looks like a mistake rather than a ratio —

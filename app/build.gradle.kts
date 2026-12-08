@@ -43,10 +43,10 @@ android {
         // behaviour, and none of that can be verified without a device to run it on.
         targetSdk = 35
         // Must increase every release or Android refuses the upgrade.
-        versionCode = 49
+        versionCode = 50
         // Three components so release tags sort and compare predictably — Obtainium and
         // friends read the tag to decide whether an update exists.
-        versionName = "0.13.7"
+        versionName = "0.13.8"
     }
 
     signingConfigs {

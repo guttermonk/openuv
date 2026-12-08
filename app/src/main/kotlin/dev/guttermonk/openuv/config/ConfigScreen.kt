@@ -484,6 +484,46 @@ private fun WidgetsTab(
         Hint(stringResource(R.string.config_rows_large_note))
     }
 
+    // Two switches rather than one, because the figures are read differently: the peak is a
+    // planning number worth a decimal anywhere, while the reading at this instant is noise
+    // below the point. Neither costs a line, so both sit outside the cap with the pair
+    // switch above.
+    Section(stringResource(R.string.config_rounding))
+    RowToggle(
+        label = R.string.config_round_current,
+        checked = appearance.roundCurrentOn(face),
+        enabled = true,
+        held = false,
+        onToggle = {
+            onChange { current ->
+                current.mapFace(face) { it.copy(roundCurrent = !it.roundCurrent) }
+            }
+        },
+        onMoveBy = {},
+        onDrag = {},
+        onDragEnd = {},
+        showHandle = false,
+    )
+    RowToggle(
+        label = R.string.config_round_peak,
+        checked = appearance.roundPeakOn(face),
+        // The peak is only ever drawn beside the reading, so with the pair switched off
+        // there is no figure for this to round. Shown greyed rather than hidden: a switch
+        // that vanishes looks like a setting that was lost.
+        enabled = appearance.headlinePeakOn(face),
+        held = false,
+        onToggle = {
+            onChange { current ->
+                current.mapFace(face) { it.copy(roundPeak = !it.roundPeak) }
+            }
+        },
+        onMoveBy = {},
+        onDrag = {},
+        onDragEnd = {},
+        showHandle = false,
+    )
+    Hint(stringResource(R.string.config_rounding_note))
+
     // Directly above text size, because the two trade against each other for the same
     // height: on the 2x1 this padding is about a fifth of what the face needs.
     Section(stringResource(R.string.config_inner_padding))

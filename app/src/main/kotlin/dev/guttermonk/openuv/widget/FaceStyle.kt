@@ -44,6 +44,10 @@ internal data class FaceStyle(
     val contentPadding: Dp,
     /** Whether the headline carries today's peak beside the current reading. */
     val headlinePeak: Boolean,
+    /** Whether the current reading is drawn whole rather than to one decimal place. */
+    val roundCurrent: Boolean,
+    /** Whether today's peak is drawn whole rather than to one decimal place. */
+    val roundPeak: Boolean,
     val scale: Float,
     /**
      * Which rows to draw: the user's choice for this face, already normalised against what
@@ -204,6 +208,8 @@ internal data class FaceStyle(
                     .containerPaddingDp(face, appearance.paddingFor(face).factor)
                     .dp,
                 headlinePeak = appearance.headlinePeakOn(face),
+                roundCurrent = appearance.roundCurrentOn(face),
+                roundPeak = appearance.roundPeakOn(face),
                 scale = scale,
                 rows = rows,
             )

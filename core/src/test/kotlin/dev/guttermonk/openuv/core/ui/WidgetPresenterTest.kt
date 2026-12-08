@@ -72,7 +72,7 @@ class WidgetPresenterTest {
         // 13:00 reads 9.35, which is what the big number should round from.
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
 
-        assertEquals(9, model.uvNow)
+        assertEquals("10", model.uvNowWhole, "9.35 sits above the threshold, so it rounds up")
         assertEquals(9.35, assertNotNull(model.uvNowExact), 1e-9)
         assertEquals(UvBand.VERY_HIGH, model.band)
     }
@@ -128,7 +128,7 @@ class WidgetPresenterTest {
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded(curve = winter)))
 
         assertNull(model.today)
-        assertEquals(2, model.uvNow)
+        assertEquals("2", model.uvNowWhole)
         assertEquals(UvBand.LOW, model.band)
     }
 
@@ -164,7 +164,7 @@ class WidgetPresenterTest {
         val state = UvState.Loaded(endedYesterday, true, Duration.ofHours(30), Staleness.VERY_STALE, emptyList())
         val model = assertIs<WidgetModel.Ready>(presenter().present(state))
 
-        assertNull(model.uvNow, "the series does not reach the present")
+        assertNull(model.uvNowWhole, "the series does not reach the present")
         assertNull(model.today, "nor does it cover the current day")
         assertEquals(UvBand.LOW, model.band)
     }
@@ -177,7 +177,7 @@ class WidgetPresenterTest {
 
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
 
-        assertEquals(1, model.uvNow, "0.60 rounds to 1")
+        assertEquals("0", model.uvNowWhole, "0.60 is below the threshold, so it rounds down")
         assertEquals(UvBand.LOW, model.band)
         assertEquals(UvProtection.EXTRA, model.protection)
     }
@@ -194,7 +194,7 @@ class WidgetPresenterTest {
             presenter().present(loaded(curve = quietToday + busyTomorrow)),
         )
 
-        assertEquals("2.1", model.todayPeak)
+        assertEquals("2.1", model.todayPeakDecimal)
         assertTrue(model.todaySafe, "today never reaches the threshold")
         assertNull(model.today, "a safe day has no window")
         // Tomorrow's figures live in their own field, so no face can show them unlabelled.
@@ -223,14 +223,14 @@ class WidgetPresenterTest {
         // without this they read as live all evening.
         assertTrue(!model.todaySafe)
         assertEquals("17:58", model.todayEndedAt)
-        assertEquals("9.4", model.todayPeak)
+        assertEquals("9.4", model.todayPeakDecimal)
         assertEquals("6.9", model.todayAverage)
 
         // Advice describes today, so it stays at today's 9.4 rather than switching to
         // tomorrow's quieter 3.9. todayEndedAt is what tells the widget to dim it.
         assertEquals(UvProtection.EXTRA, model.protection)
 
-        assertEquals(1, model.uvNow)
+        assertEquals("1", model.uvNowWhole)
         assertEquals(UvBand.LOW, model.band)
     }
 
@@ -293,7 +293,7 @@ class WidgetPresenterTest {
         assertNull(model.tomorrow)
 
         // Today is still fully known, so its own figures remain trustworthy.
-        assertEquals("9.4", model.todayPeak)
+        assertEquals("9.4", model.todayPeakDecimal)
         assertTrue(!model.todaySafe)
     }
 
@@ -316,7 +316,7 @@ class WidgetPresenterTest {
         // diverged, the face would show two subtly different numbers for one day.
         val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
 
-        assertEquals("9.4", model.todayPeak)
+        assertEquals("9.4", model.todayPeakDecimal)
         assertEquals("9.4", assertNotNull(model.today).peak)
         assertTrue(!model.todaySafe)
 
@@ -458,5 +458,49 @@ class WidgetPresenterTest {
 
         assertEquals(Staleness.STALE, model.staleness)
         assertEquals("5h", model.ageLabel)
+    }
+
+    @Test
+    fun `a whole number never crosses the threshold`() {
+        // The whole point of the rule: nearest-integer rounding moves 2.6 to 3, so a face
+        // drawing a whole number raises an alarm about a day whose window is empty. Every
+        // figure below the threshold has to stay below it once drawn, and vice versa.
+        val threshold = 3.0
+
+        assertEquals(2, wholeNumber(2.6, threshold), "2.6 is a safe day and stays one")
+        assertEquals(2, wholeNumber(2.9, threshold))
+        assertEquals(3, wholeNumber(3.0, threshold), "at the threshold counts as above it")
+        assertEquals(4, wholeNumber(3.1, threshold), "3.1 is a dangerous day and stays one")
+
+        // Exact integers are left alone in both directions — rounding a 2 to a 1 or a 4 to
+        // a 5 would be the rule inventing a difference that is not there.
+        assertEquals(2, wholeNumber(2.0, threshold))
+        assertEquals(9, wholeNumber(9.0, threshold))
+
+        // Never negative: the sources occasionally return a hair below zero at night, and
+        // "UV -0" is not a reading anybody needs to see.
+        assertEquals(0, wholeNumber(-0.2, threshold))
+    }
+
+    @Test
+    fun `the rule follows the user's threshold rather than a constant`() {
+        // A user who sets 5.0 has said 4.9 is a day they do not protect against. The figure
+        // has to agree with their line, not with the default.
+        assertEquals(4, wholeNumber(4.9, 5.0))
+        assertEquals(5, wholeNumber(4.9, 4.0), "above a lower threshold, the same value rounds up")
+    }
+
+    @Test
+    fun `both forms of each figure are offered, formatted`() {
+        // One model serves four faces and each picks a form, so neither can be missing and
+        // no face is left formatting a Double itself.
+        val model = assertIs<WidgetModel.Ready>(presenter().present(loaded()))
+
+        assertEquals("10", model.uvNowWhole, "9.35 is above the threshold, so it rounds up")
+        assertEquals("10", model.todayPeakWhole, "as does the 9.4 peak")
+        assertEquals("9.4", model.todayPeakDecimal)
+        // Pinned as a shape rather than a value: the reading is interpolated, and which way
+        // 9.35 lands at one place is a property of the double, not of this code.
+        assertTrue(assertNotNull(model.uvNowDecimal).matches(Regex("""9\.\d""")))
     }
 }

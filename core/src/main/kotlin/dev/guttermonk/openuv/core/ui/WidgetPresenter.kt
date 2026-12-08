@@ -15,9 +15,29 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /** Device clock preference. Only affects how window edges are written out. */
 enum class TimeFormat { H24, H12 }
+
+/**
+ * A UV figure as a whole number, rounded *away* from [threshold].
+ *
+ * Nearest-integer rounding moves a figure across the threshold in one direction: 2.6
+ * against a threshold of 3 is drawn as 3, and the widget raises an alarm about a day the
+ * same widget calls safe, since the window it computed from the real series is empty.
+ * Rounding up at or above the threshold and down below it keeps the drawn integer on the
+ * side of the line the true reading is on, so the number and the window agree.
+ *
+ * The cost is a figure that can be a full point off — 2.9 drawn as 2. That is the right
+ * trade for a face whose job is to answer "do I need protection", and the user can switch
+ * the figure to one decimal place if they would rather see 2.9.
+ */
+fun wholeNumber(value: Double, threshold: Double): Int {
+    val rounded = if (value >= threshold) ceil(value) else floor(value)
+    return rounded.toInt().coerceAtLeast(0)
+}
 
 /**
  * Everything the widgets draw, as strings and enums.
@@ -29,8 +49,16 @@ enum class TimeFormat { H24, H12 }
 sealed interface WidgetModel {
 
     data class Ready(
-        /** Rounded for display; null when the series does not reach the present. */
-        val uvNow: Int?,
+        /**
+         * The reading as a whole number, rounded away from the threshold by
+         * [wholeNumber]. Null when the series does not reach the present.
+         *
+         * Both forms are always present and each face picks one, because a single model
+         * serves all four and the choice is a per-widget setting.
+         */
+        val uvNowWhole: String?,
+        /** The same reading to one decimal place. */
+        val uvNowDecimal: String?,
         val uvNowExact: Double?,
         val band: UvBand,
 
@@ -68,7 +96,9 @@ sealed interface WidgetModel {
          * which is exactly when it carries the most information, since there is no window
          * to describe. `null` only when the forecast does not cover today at all.
          */
-        val todayPeak: String?,
+        val todayPeakWhole: String?,
+        /** The same peak to one decimal place. */
+        val todayPeakDecimal: String?,
 
         /**
          * Today's average. The danger window's own average when today has one, so the
@@ -175,9 +205,8 @@ class WidgetPresenter(
         val tomorrowWindow = DangerWindows.compute(state.forecast, tomorrowDate, threshold)
 
         return WidgetModel.Ready(
-            // Integer, matching how the index is published and read aloud. It also hides
-            // the sub-point noise the sources disagree about anyway.
-            uvNow = exact?.let { Math.round(it).toInt().coerceAtLeast(0) },
+            uvNowWhole = exact?.let { wholeNumber(it, threshold).toString() },
+            uvNowDecimal = exact?.let(::oneDecimal),
             uvNowExact = exact,
             // Band follows the live reading when there is one; otherwise today's peak, so
             // the face is never coloured as Low on an Extreme day.
@@ -186,7 +215,8 @@ class WidgetPresenter(
             today = todayWindow?.let(::view),
             tomorrow = tomorrowWindow?.let(::view),
             tomorrowKnown = tomorrowPeak != null,
-            todayPeak = todayPeak?.let(::oneDecimal),
+            todayPeakWhole = todayPeak?.let { wholeNumber(it, threshold).toString() },
+            todayPeakDecimal = todayPeak?.let(::oneDecimal),
             todayAverage = (todayWindow?.average ?: DangerWindows.dayAverage(state.forecast, todayDate))
                 ?.let(::oneDecimal),
             todaySafe = todayPeak != null && todayWindow == null,

@@ -164,6 +164,10 @@
     <string name="config_headline_peak">Peak beside the reading</string>
     <string name="config_headline_peak_label">Show as 2/7.4</string>
     <string name="config_headline_peak_note">Puts today\'s peak next to the current reading, which is what decides whether sunscreen goes in the bag &#8212; at 8am the reading alone says nothing. It costs no line, so it does not count against the limit above. The compact widget stacks the pair as a fraction, having no room beside its text.</string>
+    <string name="config_rounding">Rounding</string>
+    <string name="config_round_current">Round the current reading</string>
+    <string name="config_round_peak">Round today\'s peak</string>
+    <string name="config_rounding_note">Off shows one decimal place; on shows a whole number. A whole number rounds away from your protection threshold &#8212; up at or above it, down below &#8212; so the figure never reads as safe on a day the widget calls dangerous, or the other way about. The 1x1 rounds both by default, having room for about eleven characters.</string>
     <string name="config_row_number">UV number</string>
     <string name="config_row_band">Band name (LOW, HIGH)</string>
     <string name="config_row_advice">Protection advice</string>

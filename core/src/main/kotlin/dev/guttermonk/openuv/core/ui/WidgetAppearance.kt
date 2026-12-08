@@ -311,6 +311,17 @@ enum class WidgetFace(
      * Keyed by the rider, valued by what it rides. Both keep their own switch: sharing a
      * line is about position, not about visibility.
      */
+    /**
+     * Whether the reading and the peak default to whole numbers on this face.
+     *
+     * Only the 1x1, where the number is the face: one cell is about eleven characters wide
+     * at the headline size, and `2.3/7.4` either overflows or drags the whole face down to
+     * a size that defeats the point of showing a decimal. Every wider face has the room, so
+     * it defaults to the more precise form and the user can round it if they prefer.
+     */
+    val roundsByDefault: Boolean
+        get() = this == MINI
+
     val attached: Map<WidgetRows.Row, WidgetRows.Row>
         get() = when (this) {
             LARGE, WIDE -> mapOf(WidgetRows.Row.AVERAGE to WidgetRows.Row.WINDOW)
@@ -438,9 +449,25 @@ data class FaceSettings(
      * peak is what decides whether sunscreen goes in the bag.
      */
     val headlinePeak: Boolean = true,
+    /**
+     * Whether the current reading is drawn as a whole number rather than to one decimal
+     * place. See [wholeNumber] for which way a whole number rounds.
+     *
+     * Separate from [roundPeak] rather than one switch for both, because the two figures
+     * are read differently: the peak is a planning number worth a decimal on any face,
+     * while the reading at this instant is noise below the point and the sources disagree
+     * about it anyway. Defaults per face — see [WidgetFace.roundsByDefault].
+     */
+    val roundCurrent: Boolean = false,
+    /** Whether today's peak is drawn as a whole number. See [roundCurrent]. */
+    val roundPeak: Boolean = false,
 ) {
     companion object {
-        fun defaults(face: WidgetFace): FaceSettings = FaceSettings(face.defaults)
+        fun defaults(face: WidgetFace): FaceSettings = FaceSettings(
+            rows = face.defaults,
+            roundCurrent = face.roundsByDefault,
+            roundPeak = face.roundsByDefault,
+        )
     }
 }
 
@@ -510,6 +537,10 @@ data class WidgetAppearance(
     fun paddingFor(face: WidgetFace): WidgetPadding = settings(face).padding
 
     fun headlinePeakOn(face: WidgetFace): Boolean = settings(face).headlinePeak
+
+    fun roundCurrentOn(face: WidgetFace): Boolean = settings(face).roundCurrent
+
+    fun roundPeakOn(face: WidgetFace): Boolean = settings(face).roundPeak
 
     /** Changes one face, normalising whatever comes back so no illegal set can be stored. */
     fun mapFace(

@@ -718,6 +718,31 @@ class WidgetAppearanceTest {
         assertTrue(inset < flush, "inset drew $inset, no smaller than $flush")
     }
 
+    @Test
+    fun `only the 1x1 rounds its figures by default`() {
+        val appearance = WidgetAppearance()
+
+        WidgetFace.entries.forEach { face ->
+            val rounds = face == WidgetFace.MINI
+            assertEquals(rounds, appearance.roundCurrentOn(face), "current on $face")
+            assertEquals(rounds, appearance.roundPeakOn(face), "peak on $face")
+        }
+    }
+
+    @Test
+    fun `the two rounding switches move independently`() {
+        // The whole reason there are two: a user who wants 2/7.4 rather than 2/7 has to be
+        // able to say so without giving up the rounded reading beside it.
+        val face = WidgetFace.LARGE
+        val appearance = WidgetAppearance().mapFace(face) { it.copy(roundCurrent = true) }
+
+        assertTrue(appearance.roundCurrentOn(face))
+        assertTrue(!appearance.roundPeakOn(face), "the peak kept its own setting")
+
+        // And the setting belongs to one face, not to all of them.
+        assertTrue(!appearance.roundCurrentOn(WidgetFace.COMPACT))
+    }
+
     private fun scaled(face: WidgetFace, scale: Float) = WidgetAppearance()
         .mapFace(face) { it.copy(textScale = scale) }
 
