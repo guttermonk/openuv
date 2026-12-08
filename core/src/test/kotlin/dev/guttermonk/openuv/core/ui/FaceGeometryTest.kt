@@ -418,6 +418,49 @@ class FaceGeometryTest {
     }
 
     @Test
+    fun `a row drawn on another line is not also reserved height of its own`() {
+        // linesUsed knew about attachment and the height estimate did not, so the 4x1
+        // reserved 14dp for an average that shares the window's line. A face that believes
+        // it needs height it does not shrinks its text to free room never occupied.
+        val both = WidgetRows.NONE
+            .with(WidgetRows.Row.WINDOW, true)
+            .with(WidgetRows.Row.AVERAGE, true)
+        val windowOnly = WidgetRows.NONE.with(WidgetRows.Row.WINDOW, true)
+
+        assertEquals(
+            FaceGeometry.contentDp(WidgetFace.WIDE, windowOnly),
+            FaceGeometry.contentDp(WidgetFace.WIDE, both),
+            absoluteTolerance = TOLERANCE,
+            "the average should ride the window line for free",
+        )
+
+        // On the 2x1 it has a line of its own and must still be paid for.
+        assertTrue(
+            FaceGeometry.contentDp(WidgetFace.COMPACT, both) >
+                FaceGeometry.contentDp(WidgetFace.COMPACT, windowOnly),
+        )
+    }
+
+    @Test
+    fun `a rider whose host is hidden is still reserved for`() {
+        // It is drawn where the host would have been rather than dropped with it.
+        //
+        // Measured against a stack tall enough to be what sets the height: with one or two
+        // rows the reading beside them is taller, and the face's height says nothing about
+        // the rows at all.
+        val base = WidgetRows.NONE
+            .with(WidgetRows.Row.ADVICE, true)
+            .with(WidgetRows.Row.TOMORROW, true)
+        val orphaned = base.with(WidgetRows.Row.AVERAGE, true)
+
+        assertTrue(
+            FaceGeometry.contentDp(WidgetFace.WIDE, orphaned) >
+                FaceGeometry.contentDp(WidgetFace.WIDE, base),
+            "an average with no window to ride takes a line of its own",
+        )
+    }
+
+    @Test
     fun `a budget describes the cell, not the content put in it`() {
         // The two were coupled: budgetDp was computed from contentDp, so making a line
         // taller grew the budget in step and the face went on permitting the scale it had

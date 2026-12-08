@@ -504,21 +504,25 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, face: Widge
                     // rounded *outward*, so the abbreviation is deliberately pessimistic
                     // and worth escaping whenever it can be.
                     WidgetRows.Row.WINDOW -> Text(
-                        text = when {
-                            model.todaySafe -> context.getString(R.string.no_window)
-                            endedAt != null -> context.getString(R.string.window_ended, endedAt)
-                            todayWindow == null -> context.getString(R.string.no_forecast)
-                            roomy -> buildString {
-                                append("${todayWindow.start} → ${todayWindow.end}")
-                                // The average rides this line here rather than taking one
-                                // of its own, which is what four cells of width buy.
-                                if (WidgetRows.Row.AVERAGE in face.attached &&
-                                    style.rows.average
-                                ) {
-                                    model.todayAverage?.let { append(" · avg $it") }
-                                }
+                        text = buildString {
+                            when {
+                                model.todaySafe -> append(context.getString(R.string.no_window))
+                                endedAt != null ->
+                                    append(context.getString(R.string.window_ended, endedAt))
+                                todayWindow == null ->
+                                    append(context.getString(R.string.no_forecast))
+                                roomy -> append("${todayWindow.start} → ${todayWindow.end}")
+                                else -> append(todayWindow.rounded)
                             }
-                            else -> todayWindow.rounded
+
+                            // The average rides this line rather than taking one of its
+                            // own, whatever the line happens to say. Appending it only
+                            // where there were window times to append it to meant a safe
+                            // day dropped the figure entirely: its own line was suppressed
+                            // for riding this one, and this one had not carried it.
+                            if (WidgetRows.Row.AVERAGE in face.attached && style.rows.average) {
+                                model.todayAverage?.let { append(" · avg $it") }
+                            }
                         },
                         style = TextStyle(
                             fontSize = style.sp(15),

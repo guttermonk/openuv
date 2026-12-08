@@ -141,6 +141,27 @@ object FaceGeometry {
     }
 
     /**
+     * What a face's visible rows occupy stacked, in dp.
+     *
+     * A row drawn on another's line costs no height while that other row is shown, which
+     * is the same rule [WidgetFace.linesUsed] counts by. Summing every visible row instead
+     * made the 4x1 reserve 14dp for an average that shares the window's line, and a face
+     * that believes it needs height it does not shrinks its text to free room that was
+     * never occupied.
+     *
+     * A rider whose host is hidden does take a line, since it is drawn where the host
+     * would have been.
+     */
+    private fun stackDp(face: WidgetFace, rows: WidgetRows): Float {
+        val heights = lines(face)
+        return WidgetRows.Row.entries
+            .filter(rows::shows)
+            .filterNot { rider -> face.attached[rider]?.let(rows::shows) == true }
+            .sumOf { heights[it]?.toDouble() ?: 0.0 }
+            .toFloat()
+    }
+
+    /**
      * What a face's visible rows occupy at 100%, in dp.
      *
      * @param fontScale the device's own text-size setting. `sp` is multiplied by it before
@@ -160,7 +181,7 @@ object FaceGeometry {
         // The taller of the two columns, not their sum: the compact face puts the reading
         // beside the rows, the others above them. Each face has one of the two terms.
         maxOf(
-            rows.contentDp(lines(face)) + headlineDp(face, shape),
+            stackDp(face, rows) + headlineDp(face, shape),
             besideDp(face, shape),
         ) +
             2 * containerPaddingDp(face, paddingFactor) +
