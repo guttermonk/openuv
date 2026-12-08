@@ -573,7 +573,11 @@ internal fun CompactFace(model: WidgetModel.Ready, style: FaceStyle, face: Widge
                                 }
                             }
                         },
-                        style = TextStyle(fontSize = style.sp(10), color = style.muted),
+                        // Secondary, as on the large face. It is the smallest line these
+                        // faces draw, so it is the one that can least afford the dimmest
+                        // tone on top — and the footer below it is the designated quiet
+                        // one, which left two lines competing to be least important.
+                        style = TextStyle(fontSize = style.sp(10), color = style.secondaryText),
                         maxLines = 1,
                     )
 
